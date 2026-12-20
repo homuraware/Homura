@@ -36,6 +36,7 @@ EXTRA_JS_MODULES.homura.shared += [
     "shared/importer-core.mjs",
     "shared/internals-core.mjs",
     "shared/ram-core.mjs",
+    "shared/recommended-addons-core.mjs",
     "shared/startpage-core.mjs",
     "shared/theme-core.mjs",
     "shared/thermal-core.mjs",

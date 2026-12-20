@@ -17,6 +17,14 @@ import {
   resolveSocialVideoTarget,
 } from "../../browser/homura/shared/video-grabber-core.mjs";
 import {
+  CURATED_ADDON_CATEGORIES,
+  CURATED_RECOMMENDED_ADDONS,
+  buildAmoApiUrl,
+  buildAmoListingUrl,
+  filterCuratedAddons,
+  getCuratedAddonById,
+} from "../../browser/homura/shared/recommended-addons-core.mjs";
+import {
   attributeProcessMemory,
   classifyRamHeatTier,
   formatMemoryLabel,
@@ -1131,4 +1139,29 @@ test("Add-ons Theme Filter & Social/YT Video Grabber: hides Firefox themes and e
   const a1 = parseYtDlpOutputLine("[download] C:\\Users\\Test\\Downloads\\Saved.mp4 has already been downloaded");
   assert.equal(a1?.kind, "already");
   assert.equal(a1?.percent, 100);
+});
+
+test("Curated Recommended Add-ons: non-empty zero-bloat catalog, categories, and AMO URL builders", () => {
+  assert.equal(CURATED_RECOMMENDED_ADDONS.length, 10);
+  assert.ok(CURATED_ADDON_CATEGORIES.some((c) => c.id === "privacy"));
+  assert.ok(CURATED_ADDON_CATEGORIES.some((c) => c.id === "streaming"));
+  assert.ok(CURATED_ADDON_CATEGORIES.some((c) => c.id === "security"));
+
+  const ids = new Set(CURATED_RECOMMENDED_ADDONS.map((a) => a.id));
+  assert.equal(ids.size, 10);
+  assert.ok(ids.has("sponsorBlocker@ajay.app"));
+  assert.ok(ids.has("{446900e4-71c2-419f-a6a7-df9c091e268b}"));
+  assert.ok(ids.has("{74145f27-f039-47ce-a470-a662b129930a}"));
+  assert.ok(!ids.has("uBlock0@raymondhill.net"));
+
+  const sponsor = getCuratedAddonById("sponsorBlocker@ajay.app");
+  assert.equal(sponsor?.slug, "sponsorblock");
+  assert.equal(buildAmoListingUrl(sponsor.slug), "https://addons.mozilla.org/firefox/addon/sponsorblock/");
+  assert.equal(buildAmoApiUrl(sponsor.slug), "https://addons.mozilla.org/api/v5/addons/addon/sponsorblock/");
+
+  const privacyOnly = filterCuratedAddons("privacy");
+  assert.ok(privacyOnly.length >= 4);
+  assert.ok(privacyOnly.every((item) => item.category === "privacy"));
+  assert.equal(filterCuratedAddons("all", "bitwarden").length, 1);
+  assert.equal(getCuratedAddonById("unknown@evil"), null);
 });

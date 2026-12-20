@@ -5,6 +5,12 @@
  */
 
 import { mountSceneIntoSvg, resolveSceneStyle } from "resource://homura/shared/backdrop-scenes.mjs";
+import {
+  CURATED_ADDON_CATEGORIES,
+  CURATED_RECOMMENDED_ADDONS,
+  buildAmoListingUrl,
+  filterCuratedAddons,
+} from "resource://homura/shared/recommended-addons-core.mjs";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const ADDONS_PAGE_RE = /^about:addons(?:$|[?#])/i;
@@ -370,7 +376,7 @@ export class HomuraPagesChild extends JSWindowActorChild {
         const txt = (el.textContent || "").trim();
         if (txt.startsWith("Extensions and themes let you customize")) {
           el.textContent =
-            "Recommended extensions curated for privacy, speed, and control in Homura. Use Theme Forge in the sidebar for Homura's built-in animated themes (legacy Firefox themes are disabled for compatibility).";
+            "Curated privacy, low-RAM, and YouTube extensions tailored for Homura. Use Theme Forge in the sidebar for Homura's built-in animated themes.";
         }
       }
 
@@ -381,10 +387,245 @@ export class HomuraPagesChild extends JSWindowActorChild {
       return hiddenCount;
     };
 
+    const curatedStates = (this._curatedAddonStates = this._curatedAddonStates || new Map());
+    let activeCategory = this._curatedActiveCategory || "all";
+
+    const updateCuratedCardUi = (id) => {
+      const card = doc.querySelector(`.homura-curated-card[data-curated-id="${CSS.escape(id)}"]`);
+      if (!card) return;
+      const btn = card.querySelector(".homura-curated-install-btn");
+      const statusPill = card.querySelector(".homura-curated-installed-pill");
+      const st = curatedStates.get(id);
+      const pending = card.dataset.pending === "true";
+
+      if (st?.installed) {
+        card.classList.add("is-installed");
+        if (statusPill) {
+          statusPill.hidden = false;
+          statusPill.textContent = st.enabled ? "Installed ✓" : "Installed (Disabled)";
+        }
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Manage";
+          btn.dataset.mode = "manage";
+        }
+      } else {
+        card.classList.remove("is-installed");
+        if (statusPill) statusPill.hidden = true;
+        if (btn) {
+          btn.disabled = pending;
+          btn.textContent = pending ? "Opening prompt..." : "Add to Homura";
+          btn.dataset.mode = "install";
+        }
+      }
+    };
+
+    this._onCuratedAddonEvent = (ev) => {
+      if (!ev?.id) return;
+      const card = doc.querySelector(`.homura-curated-card[data-curated-id="${CSS.escape(ev.id)}"]`);
+      if (card) {
+        delete card.dataset.pending;
+      }
+      if (ev.kind === "addon-changed") {
+        curatedStates.set(ev.id, {
+          installed: Boolean(ev.installed),
+          enabled: Boolean(ev.enabled),
+          version: ev.version || "",
+        });
+      } else if (ev.kind === "install-error" && card) {
+        const errEl = card.querySelector(".homura-curated-err");
+        if (errEl) {
+          errEl.textContent = ev.error || "Install failed — open on Mozilla Add-ons instead.";
+          errEl.hidden = false;
+        }
+      }
+      updateCuratedCardUi(ev.id);
+    };
+
+    const renderCuratedRecommendations = () => {
+      const pane = doc.querySelector("discovery-pane");
+      if (!pane) return;
+
+      let section = doc.getElementById("homura-curated-addons");
+      if (!section) {
+        section = doc.createElement("section");
+        section.id = "homura-curated-addons";
+        section.className = "homura-curated-section";
+
+        const builtInNote = doc.createElement("div");
+        builtInNote.id = "homura-curated-builtin-note";
+        builtInNote.className = "homura-curated-banner";
+        builtInNote.textContent =
+          "Built-In in Homura: uBlock Origin Ad & Tracker Shield, Obsidian Smart Dark Mode, Screenshot Capture, Time Travel Archive, and Social Video Grabber are already included.";
+
+        const filterRow = doc.createElement("div");
+        filterRow.className = "homura-curated-filters";
+        for (const cat of CURATED_ADDON_CATEGORIES) {
+          const pill = doc.createElement("button");
+          pill.type = "button";
+          pill.className = `homura-curated-filter-btn${cat.id === activeCategory ? " is-active" : ""}`;
+          pill.dataset.cat = cat.id;
+          const count = cat.id === "all" ? CURATED_RECOMMENDED_ADDONS.length : filterCuratedAddons(cat.id).length;
+          pill.textContent = `${cat.label} (${count})`;
+          pill.addEventListener("click", () => {
+            activeCategory = cat.id;
+            this._curatedActiveCategory = cat.id;
+            for (const b of filterRow.querySelectorAll(".homura-curated-filter-btn")) {
+              b.classList.toggle("is-active", b.dataset.cat === activeCategory);
+            }
+            populateCards();
+          });
+          filterRow.appendChild(pill);
+        }
+
+        const grid = doc.createElement("div");
+        grid.id = "homura-curated-grid";
+        grid.className = "homura-curated-grid";
+
+        const populateCards = () => {
+          grid.replaceChildren();
+          const items = filterCuratedAddons(activeCategory);
+          for (const item of items) {
+            const card = doc.createElement("article");
+            card.className = "homura-curated-card";
+            card.dataset.curatedId = item.id;
+            card.style.setProperty("--curated-accent", item.accent);
+
+            const head = doc.createElement("div");
+            head.className = "homura-curated-card-head";
+
+            const iconBox = doc.createElement("div");
+            iconBox.className = "homura-curated-icon";
+            const svg = doc.createElementNS(SVG_NS, "svg");
+            svg.setAttribute("viewBox", "0 0 24 24");
+            for (const d of item.iconPaths) {
+              const p = doc.createElementNS(SVG_NS, "path");
+              p.setAttribute("d", d);
+              svg.appendChild(p);
+            }
+            iconBox.appendChild(svg);
+
+            const titleWrap = doc.createElement("div");
+            titleWrap.className = "homura-curated-titlewrap";
+            const titleEl = doc.createElement("h3");
+            titleEl.textContent = item.name;
+            const metaEl = doc.createElement("div");
+            metaEl.className = "homura-curated-meta";
+            metaEl.textContent = `by ${item.author} · ${item.dailyUsersLabel}`;
+            titleWrap.append(titleEl, metaEl);
+
+            const badges = doc.createElement("div");
+            badges.className = "homura-curated-badges";
+            const ramBadge = doc.createElement("span");
+            ramBadge.className = "homura-curated-pill";
+            ramBadge.textContent = item.ramBadge;
+            const instBadge = doc.createElement("span");
+            instBadge.className = "homura-curated-installed-pill";
+            instBadge.hidden = true;
+            badges.append(ramBadge, instBadge);
+
+            head.append(iconBox, titleWrap, badges);
+
+            const summary = doc.createElement("p");
+            summary.className = "homura-curated-summary";
+            summary.textContent = item.summary;
+
+            const errMsg = doc.createElement("div");
+            errMsg.className = "homura-curated-err";
+            errMsg.hidden = true;
+
+            const footer = doc.createElement("div");
+            footer.className = "homura-curated-actions";
+
+            const catTag = doc.createElement("span");
+            catTag.className = "homura-curated-cat";
+            catTag.textContent = item.categoryLabel;
+
+            const amoLink = doc.createElement("a");
+            amoLink.className = "homura-curated-amo-link";
+            amoLink.href = buildAmoListingUrl(item.slug);
+            amoLink.target = "_blank";
+            amoLink.rel = "noopener noreferrer";
+            amoLink.textContent = "AMO Page";
+
+            const installBtn = doc.createElement("button");
+            installBtn.type = "button";
+            installBtn.className = "homura-curated-install-btn";
+            installBtn.textContent = "Add to Homura";
+            installBtn.addEventListener("click", async () => {
+              if (installBtn.dataset.mode === "manage") {
+                const vc = win.wrappedJSObject?.gViewController;
+                vc?.loadView?.(`detail/${item.id}`);
+                return;
+              }
+              errMsg.hidden = true;
+              card.dataset.pending = "true";
+              updateCuratedCardUi(item.id);
+              try {
+                const res = await this.sendQuery("HomuraPages:InstallCuratedAddon", { id: item.id });
+                if (!res?.ok) {
+                  delete card.dataset.pending;
+                  errMsg.textContent = res?.error || "Could not start installer — click AMO Page to install.";
+                  errMsg.hidden = false;
+                  updateCuratedCardUi(item.id);
+                }
+              } catch (err) {
+                delete card.dataset.pending;
+                errMsg.textContent = String(err?.message || err);
+                errMsg.hidden = false;
+                updateCuratedCardUi(item.id);
+              }
+            });
+
+            footer.append(catTag, amoLink, installBtn);
+            card.append(head, summary, errMsg, footer);
+            grid.appendChild(card);
+            updateCuratedCardUi(item.id);
+          }
+        };
+
+        populateCards();
+        section.append(builtInNote, filterRow, grid);
+
+        const recList = pane.querySelector("recommended-addon-list");
+        if (recList) {
+          recList.hidden = true;
+          recList.insertAdjacentElement("afterend", section);
+        } else {
+          pane.appendChild(section);
+        }
+        const emptyFooter = pane.querySelector("footer[is='recommended-footer']");
+        if (emptyFooter) {
+          const footerHint = doc.createElement("span");
+          footerHint.className = "homura-curated-foot-note";
+          footerHint.textContent = "All installs pull directly from verified Mozilla Add-ons (addons.mozilla.org) with native permission prompts.";
+          if (!emptyFooter.querySelector(".homura-curated-foot-note")) {
+            emptyFooter.prepend(footerHint);
+          }
+        }
+
+        this.sendQuery("HomuraPages:GetCuratedAddonsState")
+          .then((res) => {
+            if (!res) return;
+            if (res.ublockInstalled) {
+              builtInNote.textContent = res.ublockActive
+                ? "Built-In in Homura: uBlock Origin (Active ✓), Obsidian Smart Dark Mode, Screenshot Capture, Time Travel Archive, and Social Video Grabber are already included."
+                : "Built-In in Homura: uBlock Origin (Paused — re-enable in Settings or Extensions), Obsidian Smart Dark Mode, Screenshot Capture, Time Travel Archive, and Social Video Grabber are included.";
+            }
+            for (const [id, st] of Object.entries(res.states || {})) {
+              curatedStates.set(id, st);
+              updateCuratedCardUi(id);
+            }
+          })
+          .catch(() => {});
+      }
+    };
+
     const syncSlotState = (detail = null) => {
       relabelCategoryTheme();
       ensureSlot();
       filterRecommendedThemes();
+      renderCuratedRecommendations();
       const header = doc.getElementById("page-header");
       const viewType = detail?.type || header?.getAttribute("current-view") || "";
       const viewParam = detail?.param || header?.getAttribute("current-param") || "";
@@ -464,6 +705,7 @@ export class HomuraPagesChild extends JSWindowActorChild {
             win.requestAnimationFrame(() => {
               recObsScheduled = false;
               filterRecommendedThemes();
+              renderCuratedRecommendations();
             });
           }
         });
@@ -472,12 +714,22 @@ export class HomuraPagesChild extends JSWindowActorChild {
     }
 
     syncSlotState();
-    win.setTimeout(() => filterRecommendedThemes(), 350);
-    win.setTimeout(() => filterRecommendedThemes(), 1100);
+    win.setTimeout(() => {
+      filterRecommendedThemes();
+      renderCuratedRecommendations();
+    }, 350);
+    win.setTimeout(() => {
+      filterRecommendedThemes();
+      renderCuratedRecommendations();
+    }, 1100);
     applyDeepLinkIfRequested();
   }
 
   receiveMessage(msg) {
+    if (msg?.name === "HomuraPages:CuratedAddonEvent") {
+      this._onCuratedAddonEvent?.(msg.data);
+      return;
+    }
     if (msg?.name === "HomuraPages:ThemeUpdated") {
       const win = this.contentWindow;
       if (!win?.document?.documentElement) return;

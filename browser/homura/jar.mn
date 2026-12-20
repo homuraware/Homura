@@ -15,6 +15,7 @@ browser.jar:
   content/homura/shared/importer-core.mjs          (shared/importer-core.mjs)
   content/homura/shared/internals-core.mjs         (shared/internals-core.mjs)
   content/homura/shared/ram-core.mjs               (shared/ram-core.mjs)
+  content/homura/shared/recommended-addons-core.mjs (shared/recommended-addons-core.mjs)
   content/homura/shared/startpage-core.mjs         (shared/startpage-core.mjs)
   content/homura/shared/theme-core.mjs             (shared/theme-core.mjs)
   content/homura/shared/thermal-core.mjs           (shared/thermal-core.mjs)

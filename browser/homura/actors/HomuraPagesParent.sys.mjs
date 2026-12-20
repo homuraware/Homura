@@ -46,6 +46,12 @@ import {
   DEFAULT_PINNED_TOOLBAR_BUTTONS,
   parsePinnedToolbarButtons,
 } from "resource://homura/shared/toolbar-core.mjs";
+import {
+  CURATED_RECOMMENDED_ADDONS,
+  buildAmoApiUrl,
+  buildAmoListingUrl,
+  getCuratedAddonById,
+} from "resource://homura/shared/recommended-addons-core.mjs";
 
 const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
 const { setTimeout, clearTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
@@ -322,6 +328,53 @@ export class HomuraPagesParent extends JSWindowActorParent {
 
   didDestroy() {
     ACTIVE_THEME_PARENTS.delete(this);
+    if (this._curatedAddonListener) {
+      try {
+        const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+        AddonManager.removeAddonListener(this._curatedAddonListener);
+      } catch {
+        // Ignore shutdown errors
+      }
+      this._curatedAddonListener = null;
+    }
+  }
+
+  _sendCuratedEvent(payload) {
+    try {
+      if (!this.browsingContext || this.browsingContext.isDiscarded) return;
+      this.sendAsyncMessage("HomuraPages:CuratedAddonEvent", payload);
+    } catch {
+      // Ignore if actor already tore down
+    }
+  }
+
+  _ensureCuratedAddonListener() {
+    if (this._curatedAddonListener) return;
+    try {
+      const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+      const curatedIds = new Set(CURATED_RECOMMENDED_ADDONS.map((a) => a.id));
+      const notify = (addon, overrides = {}) => {
+        if (!addon?.id) return;
+        if (addon.id !== UBLOCK_ADDON_ID && !curatedIds.has(addon.id)) return;
+        this._sendCuratedEvent({
+          kind: "addon-changed",
+          id: addon.id,
+          installed: true,
+          enabled: Boolean(addon.isActive),
+          version: addon.version || "",
+          ...overrides,
+        });
+      };
+      this._curatedAddonListener = {
+        onInstalled: (addon) => notify(addon),
+        onUninstalled: (addon) => notify(addon, { installed: false, enabled: false }),
+        onEnabled: (addon) => notify(addon),
+        onDisabled: (addon) => notify(addon),
+      };
+      AddonManager.addAddonListener(this._curatedAddonListener);
+    } catch {
+      // Ignore listener registration errors
+    }
   }
 
   _getChromeWindow() {
@@ -1319,6 +1372,111 @@ export class HomuraPagesParent extends JSWindowActorParent {
       case "HomuraPages:InstallVideoGrabberTools": {
         const win = this.browsingContext?.topChromeWindow || Services.wm.getMostRecentWindow("navigator:browser");
         return await HomuraVideoGrabber.installTools(win);
+      }
+
+      case "HomuraPages:GetCuratedAddonsState": {
+        this._ensureCuratedAddonListener();
+        const states = {};
+        let ublockInstalled = false;
+        let ublockActive = false;
+        try {
+          const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+          const queryIds = [UBLOCK_ADDON_ID, ...CURATED_RECOMMENDED_ADDONS.map((a) => a.id)];
+          const found = await AddonManager.getAddonsByIDs(queryIds);
+          queryIds.forEach((id, idx) => {
+            const addon = found?.[idx];
+            if (!addon) return;
+            if (id === UBLOCK_ADDON_ID) {
+              ublockInstalled = true;
+              ublockActive = Boolean(addon.isActive);
+            } else {
+              states[id] = {
+                installed: true,
+                enabled: Boolean(addon.isActive),
+                version: addon.version || "",
+              };
+            }
+          });
+        } catch {
+          // Return empty states if AddonManager unavailable
+        }
+        return { ublockInstalled, ublockActive, states };
+      }
+
+      case "HomuraPages:InstallCuratedAddon": {
+        const id = String(msg.data?.id || "");
+        const entry = getCuratedAddonById(id);
+        if (!entry) {
+          return { ok: false, error: "Extension is not in Homura's curated allowlist." };
+        }
+        const fallbackUrl = buildAmoListingUrl(entry.slug);
+        try {
+          const apiUrl = buildAmoApiUrl(entry.slug);
+          const resp = await fetch(apiUrl, {
+            headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(12_000),
+          });
+          if (!resp.ok) {
+            return { ok: false, fallbackUrl, error: `Mozilla Add-ons returned HTTP ${resp.status}` };
+          }
+          const data = await resp.json();
+          const fileObj = data?.current_version?.file;
+          const xpiUrl = String(fileObj?.url || "");
+          if (!xpiUrl.startsWith("https://addons.mozilla.org/")) {
+            return { ok: false, fallbackUrl, error: "Unexpected package host from Mozilla Add-ons" };
+          }
+
+          const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+          this._ensureCuratedAddonListener();
+          const install = await AddonManager.getInstallForURL(xpiUrl, {
+            id: entry.id,
+            hash: typeof fileObj?.hash === "string" ? fileObj.hash : undefined,
+            name: entry.name,
+            type: "extension",
+            telemetryInfo: { source: "homura-curated" },
+          });
+
+          const self = this;
+          const listener = {
+            onDownloadFailed(inst) {
+              inst.removeListener(listener);
+              self._sendCuratedEvent({ kind: "install-error", id: entry.id, error: "Download failed" });
+            },
+            onInstallFailed(inst) {
+              inst.removeListener(listener);
+              self._sendCuratedEvent({ kind: "install-error", id: entry.id, error: "Install failed" });
+            },
+            onInstallCancelled(inst) {
+              inst.removeListener(listener);
+              self._sendCuratedEvent({ kind: "install-cancelled", id: entry.id });
+            },
+            onInstallEnded(inst, addon) {
+              inst.removeListener(listener);
+              self._sendCuratedEvent({
+                kind: "addon-changed",
+                id: entry.id,
+                installed: true,
+                enabled: Boolean(addon?.isActive),
+                version: addon?.version || "",
+              });
+            },
+          };
+          install.addListener(listener);
+
+          const browser = this.browsingContext?.top?.embedderElement;
+          if (!browser) {
+            return { ok: false, fallbackUrl, error: "Browser window reference unavailable" };
+          }
+          await AddonManager.installAddonFromWebpage(
+            "application/x-xpinstall",
+            browser,
+            Services.scriptSecurityManager.getSystemPrincipal(),
+            install
+          );
+          return { ok: true, id: entry.id, fallbackUrl };
+        } catch (err) {
+          return { ok: false, fallbackUrl, error: String(err?.message || err) };
+        }
       }
 
       default:
