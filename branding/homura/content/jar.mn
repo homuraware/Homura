@@ -4,9 +4,17 @@
 
 browser.jar:
 % content branding %content/branding/ contentaccessible=yes
+  content/branding/about.png               (../default256.png)
   content/branding/about-logo.svg          (../homura-logo.svg)
   content/branding/about-logo.png          (../default256.png)
   content/branding/about-logo@2x.png       (../default256.png)
+  content/branding/about-wordmark.svg      (../homura-logo.svg)
+  content/branding/about-logo-private.png  (../default256.png)
+  content/branding/about-logo-private@2x.png (../default256.png)
+  content/branding/document.ico            (../document.ico)
+  content/branding/document_pdf.svg        (../homura-logo.svg)
+  content/branding/firefox-wordmark.svg    (../homura-logo.svg)
+  content/branding/aboutDialog.css         (aboutDialog.css)
   content/branding/favicon.ico             (../favicon.ico)
   content/branding/icon16.png              (../default16.png)
   content/branding/icon32.png              (../default32.png)

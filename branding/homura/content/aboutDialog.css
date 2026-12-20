@@ -1,0 +1,18 @@
+/* Homura About Dialog Theme */
+#aboutDialogContainer {
+  background-color: #100d17;
+  color: #f3f1f6;
+  color-scheme: dark;
+}
+
+#rightBox {
+  background-size: auto 64px;
+  margin-inline: 30px;
+  padding-top: 64px;
+}
+
+#bottomBox {
+  background-color: rgba(23, 21, 28, 0.85);
+  border-top: 1px solid #2d2a37;
+  padding: 15px 10px 15px;
+}

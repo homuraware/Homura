@@ -100,8 +100,10 @@ jobs:
         run: |
           $env:MSYS2_PATH_TYPE = "inherit"
           $env:MOZILLABUILD = "C:\mozilla-build"
+          $gitCmdDir = Split-Path -Parent (Get-Command git).Source
+          $gitUnix = $gitCmdDir -replace "\\", "/" -replace "^([A-Za-z]):", '/$1'
           $cargoBinUnix = ($env:USERPROFILE + "\.cargo\bin") -replace "\\", "/" -replace "^([A-Za-z]):", '/$1'
-          $bashCmd = "export PATH=/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/c/mozilla-build/bin:${cargoBinUnix}:\$PATH && cd /c/gecko-dev && export MOZCONFIG=/c/gecko-dev/mozconfig && python3 ./mach --no-interactive bootstrap --application-choice=browser --no-system-changes && python3 ./mach build && python3 ./mach package"
+          $bashCmd = "export PATH=${gitUnix}:/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/c/mozilla-build/bin:${cargoBinUnix}:/c/mozilla-build/msys2/usr/bin:\$PATH && cd /c/gecko-dev && export MOZCONFIG=/c/gecko-dev/mozconfig && git --version && python3 --version && rustc --version && python3 ./mach --no-interactive bootstrap --application-choice=browser --no-system-changes && python3 ./mach build && python3 ./mach package"
           C:\mozilla-build\msys2\usr\bin\bash.exe -lc $bashCmd
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
