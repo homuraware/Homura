@@ -1331,6 +1331,28 @@
     outline-color: var(--homura-glass-border) !important;
   }
 
+  /* Faint active theme backdrop across browser notifications, info bars & toast popups */
+  :root[homura-atmospheric-menus="on"] :is(
+    #homura-video-grabber-toast,
+    .homura-toast,
+    notification-message,
+    #notification-popup::part(content),
+    #appMenu-notification-popup::part(content),
+    #alertBox,
+    tooltip
+  ) {
+    background-color: var(--homura-bg-surface) !important;
+    background-image: linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--homura-bg-surface) 58%, transparent),
+      color-mix(in srgb, var(--homura-bg-void) 72%, transparent)
+    ), var(--homura-menu-bg-compact) !important;
+    background-size: cover !important;
+    background-position: center !important;
+    color: var(--homura-text-primary) !important;
+    border-color: var(--homura-glass-border) !important;
+  }
+
   .previewStack {
     background-color: var(--homura-bg-void) !important;
     background-image: var(--homura-menu-bg-full) !important;
