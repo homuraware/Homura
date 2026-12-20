@@ -428,10 +428,11 @@ export class HomuraPagesChild extends JSWindowActorChild {
       }
 
       // Clean "Extensions and themes... Firefox recommends" copy cleanly inside Recommendations
-      for (const el of doc.querySelectorAll("p, div, span")) {
-        if (el.children.length > 3) continue;
+      for (const el of doc.querySelectorAll('span[data-l10n-id="discopane-intro3"], discovery-pane header p')) {
+        if (el.id === "main" || el.querySelector("discovery-pane, recommended-addon-list, header")) continue;
         const txt = (el.textContent || "").trim();
         if (txt.startsWith("Extensions and themes let you customize")) {
+          el.removeAttribute("data-l10n-id");
           el.textContent =
             "Curated privacy, low-RAM, and YouTube extensions tailored for Homura. Use Theme Forge in the sidebar for Homura's built-in animated themes.";
         }
