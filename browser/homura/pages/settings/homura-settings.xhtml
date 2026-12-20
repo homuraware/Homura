@@ -301,6 +301,24 @@
           </div>
           <p class="status-msg" id="settings-ublock-note">Homura&#x27;s built-in Anti-AI Shield and URL Tracker Stripper operate independently.</p>
         </div>
+
+        <div class="card">
+          <h2>Social &amp; YouTube Video Grabber (Best MP4)</h2>
+          <label class="toggle"><span>Show &ldquo;Download Best Quality Video&rdquo; on Right-Click (YouTube &amp; Socials Only)</span><input type="checkbox" data-pref="updates.videoGrabberEnabled" /></label>
+          <label class="field">
+            <span>Preferred Video Quality &amp; Format</span>
+            <select data-pref="updates.videoGrabberQuality">
+              <option value="best">Best Available Quality (Up to 4K / 1080p MP4)</option>
+              <option value="1080p">Full HD 1080p Cap (MP4)</option>
+              <option value="audio_mp3">Audio Only (Best MP3)</option>
+            </select>
+          </label>
+          <div class="field">
+            <span>Local Video Tools: <strong id="vg-tools-status">Checking yt-dlp / FFmpeg&#x2026;</strong></span>
+            <button type="button" id="vg-install-tools-btn" class="ghost-btn">Install / Update yt-dlp &amp; FFmpeg</button>
+          </div>
+          <p class="status-msg" id="vg-status-msg">Strictly limited to YouTube, Instagram, Facebook, TikTok, X, Reddit, Threads &amp; Bluesky. Movie, TV &amp; DRM streaming sites are blocked.</p>
+        </div>
       </section>
 
       <section class="panel" id="panel-internals">

@@ -10,6 +10,8 @@ import { TabThermalEngine } from "resource://homura/TabThermalEngine.sys.mjs";
 import { ThemeForge } from "resource://homura/ThemeForge.sys.mjs";
 import { BurnerTabs } from "resource://homura/BurnerTabs.sys.mjs";
 import { TimeTravelEngine } from "resource://homura/TimeTravelEngine.sys.mjs";
+import { HomuraVideoGrabber } from "resource://homura/HomuraVideoGrabber.sys.mjs";
+import { resolveSocialVideoTarget } from "resource://homura/shared/video-grabber-core.mjs";
 import {
   applyWorkspaceVisibility,
   capturePageScreenshot,
@@ -2078,13 +2080,26 @@ function mountPageContextMenu(win) {
   timeTravelLink.id = "homura-page-ctx-timetravel";
   timeTravelLink.setAttribute("label", "Open in Time Travel Snapshot");
 
+  const grabVideoItem = doc.createXULElement("menuitem");
+  grabVideoItem.id = "homura-page-ctx-grab-video";
+  grabVideoItem.setAttribute("label", "Download Best Quality Video (MP4)");
+
   const getTargetContext = () => {
     const ctx = win.gContextMenu;
     const onLink = Boolean(ctx?.onLink && ctx?.linkURL);
-    const rawTarget = onLink ? ctx.linkURL : win.gBrowser?.selectedBrowser?.currentURI?.spec || "";
+    const pageUrl = win.gBrowser?.selectedBrowser?.currentURI?.spec || "";
+    const rawTarget = onLink ? ctx.linkURL : pageUrl;
     const resolved = resolveCleanContextUrl(rawTarget);
     const isHttp = /^https?:\/\//i.test(resolved);
-    return { onLink, resolved, isHttp };
+    const videoTarget = HomuraVideoGrabber.isEnabled()
+      ? resolveSocialVideoTarget({
+          pageUrl: resolveCleanContextUrl(pageUrl),
+          linkUrl: onLink ? resolved : "",
+          mediaUrl: ctx?.mediaURL || "",
+          onVideo: Boolean(ctx?.onVideo),
+        })
+      : { allowed: false };
+    return { onLink, resolved, isHttp, videoTarget, pageUrl: resolveCleanContextUrl(pageUrl) };
   };
 
   burnerLink.addEventListener("command", () => {
@@ -2124,15 +2139,32 @@ function mountPageContextMenu(win) {
     }
   });
 
+  grabVideoItem.addEventListener("command", () => {
+    const { videoTarget } = getTargetContext();
+    if (!videoTarget?.allowed || !videoTarget.cleanUrl) return;
+    HomuraVideoGrabber.downloadVideo(win, videoTarget.cleanUrl, {
+      directStream: videoTarget.directStream,
+      parentPagePlatform: videoTarget.platform,
+      parentPageLabel: videoTarget.label,
+    }).catch((err) => console.error("HomuraVideoGrabber failed:", err));
+  });
+
   menu.addEventListener("popupshowing", () => {
-    const { onLink, isHttp } = getTargetContext();
+    const { onLink, isHttp, videoTarget } = getTargetContext();
     burnerLink.hidden = !onLink || !isHttp;
     splitLink.hidden = !onLink || !isHttp;
     copyClean.hidden = !isHttp;
     copyClean.setAttribute("label", onLink ? "Copy Clean Link (Strip Trackers)" : "Copy Clean Page URL (Strip Trackers)");
     timeTravelLink.hidden = !isHttp;
     timeTravelLink.setAttribute("label", onLink ? "Open Link in Time Travel" : "View Page in Time Travel");
-    sep.hidden = burnerLink.hidden && splitLink.hidden && copyClean.hidden && timeTravelLink.hidden;
+    grabVideoItem.hidden = !videoTarget?.allowed;
+    if (videoTarget?.allowed) {
+      grabVideoItem.setAttribute(
+        "label",
+        `Download ${videoTarget.label} Video (${HomuraVideoGrabber.getQuality() === "audio_mp3" ? "Best MP3" : "Best MP4"})`
+      );
+    }
+    sep.hidden = burnerLink.hidden && splitLink.hidden && copyClean.hidden && timeTravelLink.hidden && grabVideoItem.hidden;
   });
 
   const anchor = doc.getElementById("context-sep-open");
@@ -2142,8 +2174,9 @@ function mountPageContextMenu(win) {
     menu.insertBefore(splitLink, anchor);
     menu.insertBefore(copyClean, anchor);
     menu.insertBefore(timeTravelLink, anchor);
+    menu.insertBefore(grabVideoItem, anchor);
   } else {
-    menu.append(sep, burnerLink, splitLink, copyClean, timeTravelLink);
+    menu.append(sep, burnerLink, splitLink, copyClean, timeTravelLink, grabVideoItem);
   }
 }
 

@@ -2258,6 +2258,12 @@
     display: none !important;
   }
 
+  recommended-addon-card[data-homura-hidden-theme="true"],
+  addon-card[addon-type="theme"],
+  addon-card[data-homura-hidden-theme="true"] {
+    display: none !important;
+  }
+
   #homura-addons-themeforge-frame {
     width: 100%;
     min-height: 1200px;

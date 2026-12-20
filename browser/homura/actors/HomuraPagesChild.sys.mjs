@@ -339,9 +339,52 @@ export class HomuraPagesChild extends JSWindowActorChild {
       return slot;
     };
 
+    const filterRecommendedThemes = () => {
+      const cards = doc.querySelectorAll("recommended-addon-card, addon-card");
+      let hiddenCount = 0;
+      for (const card of cards) {
+        const typeAttr = (card.getAttribute("addon-type") || card.addon?.type || "").toLowerCase();
+        const sr = card.shadowRoot;
+        const buttons = [
+          ...card.querySelectorAll("button, panel-item"),
+          ...(sr ? sr.querySelectorAll("button, panel-item") : []),
+        ];
+        const hasInstallThemeBtn = buttons.some((b) =>
+          /^install theme$/i.test((b.textContent || "").trim())
+        );
+        const hasThemeMarker = Boolean(
+          card.querySelector('[action="install-theme"], .theme-enable-button, [data-l10n-id="install-theme-button"]') ||
+            sr?.querySelector('[action="install-theme"], .theme-enable-button, [data-l10n-id="install-theme-button"]')
+        );
+        if (typeAttr === "theme" || hasInstallThemeBtn || hasThemeMarker) {
+          card.setAttribute("data-homura-hidden-theme", "true");
+          card.hidden = true;
+          card.style.display = "none";
+          hiddenCount += 1;
+        }
+      }
+
+      // Clean "Extensions and themes... Firefox recommends" copy cleanly inside Recommendations
+      for (const el of doc.querySelectorAll("p, div, span")) {
+        if (el.children.length > 3) continue;
+        const txt = (el.textContent || "").trim();
+        if (txt.startsWith("Extensions and themes let you customize")) {
+          el.textContent =
+            "Recommended extensions curated for privacy, speed, and control in Homura. Use Theme Forge in the sidebar for Homura's built-in animated themes (legacy Firefox themes are disabled for compatibility).";
+        }
+      }
+
+      // Hide "Find more add-ons" theme-specific links if present cleanly
+      for (const footerLink of doc.querySelectorAll('a[href*="/themes"]')) {
+        footerLink.style.display = "none";
+      }
+      return hiddenCount;
+    };
+
     const syncSlotState = (detail = null) => {
       relabelCategoryTheme();
       ensureSlot();
+      filterRecommendedThemes();
       const header = doc.getElementById("page-header");
       const viewType = detail?.type || header?.getAttribute("current-view") || "";
       const viewParam = detail?.param || header?.getAttribute("current-param") || "";
@@ -412,24 +455,25 @@ export class HomuraPagesChild extends JSWindowActorChild {
 
       if (doc.body && !this._addonsNavObserving) {
         this._addonsNavObserving = true;
+        let recObsScheduled = false;
         const obs = new win.MutationObserver(() => {
-          const ok = relabelCategoryTheme();
+          relabelCategoryTheme();
           ensureSlot();
-          if (ok && doc.getElementById("homura-themeforge-slot")) {
-            syncSlotState();
-            obs.disconnect();
-            this._addonsNavObserving = false;
+          if (!recObsScheduled) {
+            recObsScheduled = true;
+            win.requestAnimationFrame(() => {
+              recObsScheduled = false;
+              filterRecommendedThemes();
+            });
           }
         });
         obs.observe(doc.body, { childList: true, subtree: true });
-        win.setTimeout(() => {
-          obs.disconnect();
-          this._addonsNavObserving = false;
-        }, 3500);
       }
     }
 
     syncSlotState();
+    win.setTimeout(() => filterRecommendedThemes(), 350);
+    win.setTimeout(() => filterRecommendedThemes(), 1100);
     applyDeepLinkIfRequested();
   }
 
@@ -506,6 +550,8 @@ export class HomuraPagesChild extends JSWindowActorChild {
         importBrowserData: (payload) => callParent("HomuraPages:ImportBrowserData", payload),
         getDefaultBrowserState: () => callParent("HomuraPages:GetDefaultBrowserState"),
         setDefaultBrowser: () => callParent("HomuraPages:SetDefaultBrowser"),
+        getVideoGrabberState: () => callParent("HomuraPages:GetVideoGrabberState"),
+        installVideoGrabberTools: () => callParent("HomuraPages:InstallVideoGrabberTools"),
       },
       win,
       { cloneFunctions: true }

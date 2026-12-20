@@ -22,6 +22,7 @@ browser.jar:
   content/homura/shared/toolbar-core.mjs           (shared/toolbar-core.mjs)
   content/homura/shared/updater-core.mjs           (shared/updater-core.mjs)
   content/homura/shared/url-hygiene-core.mjs       (shared/url-hygiene-core.mjs)
+  content/homura/shared/video-grabber-core.mjs     (shared/video-grabber-core.mjs)
   content/homura/shared/workspaces-core.mjs        (shared/workspaces-core.mjs)
   content/homura/pages/shared/homura-ui-bridge.js  (pages/shared/homura-ui-bridge.js)
   content/homura/pages/arcade/ember-arcade.xhtml   (pages/arcade/ember-arcade.xhtml)

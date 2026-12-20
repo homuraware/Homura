@@ -35,6 +35,7 @@ import { sanitizeTheme, themeToCssVars } from "resource://homura/shared/theme-co
 import { HomuraUpdater } from "resource://homura/HomuraUpdater.sys.mjs";
 import { BurnerTabs } from "resource://homura/BurnerTabs.sys.mjs";
 import { TimeTravelEngine } from "resource://homura/TimeTravelEngine.sys.mjs";
+import { HomuraVideoGrabber } from "resource://homura/HomuraVideoGrabber.sys.mjs";
 import { buildWaybackUrl, formatWaybackTimestamp } from "resource://homura/shared/time-travel-core.mjs";
 import {
   parseChromiumBookmarksJson,
@@ -1309,6 +1310,15 @@ export class HomuraPagesParent extends JSWindowActorParent {
         } catch (err) {
           return { ok: false, error: String(err), isDefault: false };
         }
+      }
+
+      case "HomuraPages:GetVideoGrabberState": {
+        return await HomuraVideoGrabber.getToolsStatus();
+      }
+
+      case "HomuraPages:InstallVideoGrabberTools": {
+        const win = this.browsingContext?.topChromeWindow || Services.wm.getMostRecentWindow("navigator:browser");
+        return await HomuraVideoGrabber.installTools(win);
       }
 
       default:

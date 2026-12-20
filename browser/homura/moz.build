@@ -9,6 +9,7 @@ EXTRA_JS_MODULES.homura += [
     "modules/BurnerTabs.sys.mjs",
     "modules/HomuraBootstrap.sys.mjs",
     "modules/HomuraUpdater.sys.mjs",
+    "modules/HomuraVideoGrabber.sys.mjs",
     "modules/TabRamMonitor.sys.mjs",
     "modules/TabThermalEngine.sys.mjs",
     "modules/ThemeForge.sys.mjs",
@@ -42,5 +43,6 @@ EXTRA_JS_MODULES.homura.shared += [
     "shared/toolbar-core.mjs",
     "shared/updater-core.mjs",
     "shared/url-hygiene-core.mjs",
+    "shared/video-grabber-core.mjs",
     "shared/workspaces-core.mjs",
 ]

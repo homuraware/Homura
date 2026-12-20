@@ -194,3 +194,5 @@ pref("homura.workspaces.active", "general");
 pref("homura.session.restoreNonBurner", false);
 pref("homura.downloads.clearOnExit", true);
 pref("homura.audio.defaultBoostPct", 100);
+pref("homura.videoGrabber.enabled", true);
+pref("homura.videoGrabber.quality", "best");

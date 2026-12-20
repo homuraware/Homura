@@ -95,6 +95,8 @@ export const SETTINGS_PREF_MAP = Object.freeze({
   "appearance.autoDarkWarmth": { pref: "homura.darkMode.warmthPct", type: "int" },
   "updates.mode": { pref: "homura.updater.mode", type: "string" },
   "updates.downloadAskAlways": { pref: "browser.download.always_ask_before_handling_new_types", type: "bool" },
+  "updates.videoGrabberEnabled": { pref: "homura.videoGrabber.enabled", type: "bool" },
+  "updates.videoGrabberQuality": { pref: "homura.videoGrabber.quality", type: "string" },
   "timeTravel.enabled": { pref: "homura.timeTravel.enabled", type: "bool" },
   "timeTravel.targetDate": { pref: "homura.timeTravel.targetDate", type: "string" },
   "timeTravel.targetTime": { pref: "homura.timeTravel.targetTime", type: "string" },

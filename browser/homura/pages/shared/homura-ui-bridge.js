@@ -78,6 +78,8 @@ const DEFAULT_SETTINGS = {
     defaultSearch: "Startpage",
     downloadAskAlways: true,
     aboutConfigUnlocked: false,
+    videoGrabberEnabled: true,
+    videoGrabberQuality: "best",
   },
   timeTravel: {
     enabled: false,
@@ -781,6 +783,28 @@ export const HomuraBridge = {
       }
     }
     return { ok: false, isDefault: false };
+  },
+
+  async getVideoGrabberStateAsync() {
+    if (this.hasGeckoHost() && window.HomuraHost.getVideoGrabberState) {
+      try {
+        return await window.HomuraHost.getVideoGrabberState();
+      } catch {
+        // ignore
+      }
+    }
+    return { enabled: true, hasYtDlp: false, hasFfmpeg: false };
+  },
+
+  async installVideoGrabberToolsAsync() {
+    if (this.hasGeckoHost() && window.HomuraHost.installVideoGrabberTools) {
+      try {
+        return await window.HomuraHost.installVideoGrabberTools();
+      } catch (err) {
+        return { ok: false, error: String(err) };
+      }
+    }
+    return { ok: false, error: "Desktop Gecko runtime required for tool installation." };
   },
 
   subscribeUpdates(handler) {

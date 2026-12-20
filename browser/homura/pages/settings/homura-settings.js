@@ -344,6 +344,19 @@ function bindEvents() {
     const state = await HomuraBridge.setUblockEnabledAsync(wantEnabled);
     renderUblockState(state);
   });
+
+  document.getElementById("vg-install-tools-btn")?.addEventListener("click", async () => {
+    const btn = document.getElementById("vg-install-tools-btn");
+    const msgEl = document.getElementById("vg-status-msg");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Installing Tools…";
+    }
+    if (msgEl) msgEl.textContent = "Downloading official yt-dlp + FFmpeg into your local profile (homura-tools/)…";
+    const res = await HomuraBridge.installVideoGrabberToolsAsync();
+    const state = res?.ok ? res : await HomuraBridge.getVideoGrabberStateAsync();
+    renderVideoGrabberState(state, res?.ok ? "yt-dlp + FFmpeg ready! Right-click any YouTube or social video/link to save best MP4." : res?.error);
+  });
 }
 
 function renderUblockState(state) {
@@ -392,16 +405,41 @@ function renderDefaultBrowserState(state) {
   btn.disabled = Boolean(state.isDefault);
 }
 
+function renderVideoGrabberState(state, customMsg = "") {
+  const statusEl = document.getElementById("vg-tools-status");
+  const btn = document.getElementById("vg-install-tools-btn");
+  const msgEl = document.getElementById("vg-status-msg");
+  if (!statusEl || !btn) return;
+  const yt = Boolean(state?.hasYtDlp);
+  const ff = Boolean(state?.hasFfmpeg);
+  if (yt && ff) {
+    statusEl.textContent = "Ready (yt-dlp + FFmpeg installed)";
+    btn.textContent = "Update Video Tools";
+  } else if (yt) {
+    statusEl.textContent = "Partial (yt-dlp ready, FFmpeg missing)";
+    btn.textContent = "Install FFmpeg + Update yt-dlp";
+  } else {
+    statusEl.textContent = "Not Installed (Opt-in download)";
+    btn.textContent = "Install yt-dlp & FFmpeg";
+  }
+  btn.disabled = Boolean(state?.installing);
+  if (msgEl && customMsg) {
+    msgEl.textContent = customMsg;
+  }
+}
+
 HomuraBridge.loadSettingsAsync().then((loaded) => {
   settings = loaded;
   syncUI();
 });
-if (window.location.hash === "#appearance") {
-  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === "appearance"));
-  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-appearance"));
+if (window.location.hash === "#appearance" || window.location.hash === "#updates") {
+  const targetTab = window.location.hash.slice(1);
+  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === targetTab));
+  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${targetTab}`));
 }
 HomuraBridge.getUblockStateAsync().then(renderUblockState);
 HomuraBridge.getDefaultBrowserStateAsync().then(renderDefaultBrowserState);
+HomuraBridge.getVideoGrabberStateAsync().then((st) => renderVideoGrabberState(st));
 applyTheme();
 syncUI();
 refreshSiteExceptions();

@@ -43,6 +43,7 @@ Even with zero developer servers, **any web browser must contact third parties w
 | **Time Travel Mode** | Internet Archive Wayback Machine (`archive.org`, `web.archive.org`) | **Only** when you explicitly turn **Time Travel** ON | Target website URLs + requested date + your IP | Leave **Time Travel** toggled OFF |
 | **uBlock Origin Lists** | uBlock / EasyList / URLhaus filter hosts | Periodic filter updates when uBlock Origin is active | Standard HTTPS filter fetch headers + IP | Disable uBlock or uncheck Auto-Update inside uBlock Dashboard |
 | **On-Demand Update Check** | GitHub Releases API (`api.github.com`) | **Only** when you manually click **Check for Updates Now** | Standard HTTPS release query + IP + `Homura/<version>` header | Switch **Update Policy** to *Completely Offline* |
+| **Video Grabber Tools (Opt-in)** | GitHub (`yt-dlp/yt-dlp`, `yt-dlp/FFmpeg-Builds`) | **Only** when you explicitly click **Install yt-dlp & FFmpeg** (never automatic) | HTTPS tool binary download + IP; target site URL strictly limited to YouTube & social posts | Disable **Video Grabber** in **Settings → Updates & Tools** |
 
 Homura sets `credentials: "omit"` on background Start Page briefing requests so site cookies are never sent to weather, geo, or RSS endpoints.
 

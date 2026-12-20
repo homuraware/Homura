@@ -10,6 +10,11 @@ import {
   resolveHomepagePref,
 } from "../../browser/homura/shared/updater-core.mjs";
 import {
+  buildYtDlpCommandArgs,
+  isAllowedSocialVideoUrl,
+  resolveSocialVideoTarget,
+} from "../../browser/homura/shared/video-grabber-core.mjs";
+import {
   attributeProcessMemory,
   classifyRamHeatTier,
   formatMemoryLabel,
@@ -1015,4 +1020,87 @@ test("Per-Theme Scene Artwork: distinct animated scenes per preset while dark-fl
   );
   assert.equal(dirtySvg.includes("onload="), false);
   assert.equal(dirtySvg.includes("<script"), false);
+});
+
+test("Add-ons Theme Filter & Social/YT Video Grabber: hides Firefox themes and enforces strict YouTube + Socials allowlist", () => {
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const pagesChild = fs.readFileSync(path.join(rootDir, "browser", "homura", "actors", "HomuraPagesChild.sys.mjs"), "utf8");
+  const chromeCss = fs.readFileSync(path.join(rootDir, "browser", "homura", "styles", "dark-flames.css"), "utf8");
+  assert.ok(pagesChild.includes("filterRecommendedThemes"));
+  assert.ok(pagesChild.includes("data-homura-hidden-theme"));
+  assert.ok(chromeCss.includes('recommended-addon-card[data-homura-hidden-theme="true"]'));
+
+  // Allowlisted YouTube & social posts pass and strip tracking params
+  for (const goodUrl of [
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ&si=abc123&t=42",
+    "https://youtube.com/shorts/abc123xyz",
+    "https://youtu.be/dQw4w9WgXcQ?utm_source=share",
+    "https://www.instagram.com/reel/Cxample123/?igshid=trackme",
+    "https://www.facebook.com/reel/123456789?fbclid=xyz",
+    "https://fb.watch/abc123/",
+    "https://www.tiktok.com/@creator/video/7300000000000",
+    "https://x.com/user/status/1800000000000?s=20",
+    "https://www.reddit.com/r/videos/comments/abc123/test/",
+    "https://www.threads.net/@user/post/C123",
+    "https://bsky.app/profile/handle.bsky.social/post/3kabc",
+  ]) {
+    const res = isAllowedSocialVideoUrl(goodUrl);
+    assert.equal(res.allowed, true, `Expected allowed URL: ${goodUrl}`);
+    assert.equal(res.cleanUrl.includes("igshid="), false);
+    assert.equal(res.cleanUrl.includes("fbclid="), false);
+    assert.equal(res.cleanUrl.includes("utm_source="), false);
+  }
+  // Preserves YouTube timestamp t=
+  assert.ok(isAllowedSocialVideoUrl("https://www.youtube.com/watch?v=abc&t=42&si=track").cleanUrl.includes("t=42"));
+
+  // Movie, TV, streaming, piracy, and arbitrary non-social domains are blocked strictly
+  for (const blockedUrl of [
+    "https://www.netflix.com/watch/80057281",
+    "https://www.disneyplus.com/video/123",
+    "https://www.hulu.com/watch/abc",
+    "https://play.max.com/video/watch/abc",
+    "https://www.primevideo.com/detail/xyz",
+    "https://tv.apple.com/us/episode/123",
+    "https://www.crunchyroll.com/watch/G63K",
+    "https://tubitv.com/movies/123",
+    "https://fmovies.to/watch/123",
+    "https://example.com/movie.mp4",
+    "blob:https://www.youtube.com/1234-5678",
+    "javascript:alert(1)",
+  ]) {
+    const res = isAllowedSocialVideoUrl(blockedUrl);
+    assert.equal(res.allowed, false, `Expected blocked URL: ${blockedUrl}`);
+  }
+
+  // Feed/root URLs without specific video links are denied unless linkUrl points to video post
+  assert.equal(isAllowedSocialVideoUrl("https://www.youtube.com/").allowed, false);
+  assert.equal(
+    resolveSocialVideoTarget({
+      pageUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      mediaUrl: "blob:https://www.youtube.com/uuid-here",
+      onVideo: true,
+    }).allowed,
+    true
+  );
+  assert.equal(
+    resolveSocialVideoTarget({
+      pageUrl: "https://www.instagram.com/",
+      linkUrl: "https://www.instagram.com/reel/Abc123/?igshid=zzz",
+    }).platform,
+    "instagram"
+  );
+
+  // Command arg builder validates output dir, passes --, and throws on movie sites
+  const args = buildYtDlpCommandArgs({
+    url: "https://youtu.be/dQw4w9WgXcQ",
+    outputDir: "C:\\Users\\Test\\Downloads",
+    ffmpegDir: "C:\\tools",
+    hasFfmpeg: true,
+    quality: "best",
+  });
+  assert.ok(args.includes("--merge-output-format"));
+  assert.equal(args[args.length - 2], "--");
+  assert.throws(() =>
+    buildYtDlpCommandArgs({ url: "https://www.netflix.com/watch/1", outputDir: "C:\\Downloads" })
+  );
 });
