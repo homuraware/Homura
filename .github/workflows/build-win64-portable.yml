@@ -109,6 +109,21 @@ jobs:
             cargo install --locked cbindgen
             "FALLBACK=1" | Out-File -Encoding ascii "C:\gecko-dev\.homura_toolchain_fallback"
           }
+          $winRsDir = "C:\Users\runneradmin\.mozbuild\windows-rs"
+          if (-not (Test-Path "$winRsDir\Cargo.toml")) {
+            $winVer = python -c "import tomllib; print(tomllib.load(open(r'C:\gecko-dev\build\rust\windows\Cargo.toml','rb'))['package']['version'])"
+            if (-not $winVer) { throw "Failed to parse windows crate version from C:\gecko-dev\build\rust\windows\Cargo.toml" }
+            $crateFile = "$env:TEMP\windows-$winVer.tar.gz"
+            $unpackDir = "$env:TEMP\winrs-unpack"
+            Remove-Item -Recurse -Force $unpackDir -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force -Path $unpackDir | Out-Null
+            New-Item -ItemType Directory -Force -Path "C:\Users\runneradmin\.mozbuild" | Out-Null
+            Invoke-WebRequest -Uri "https://static.crates.io/crates/windows/windows-$winVer.crate" -OutFile $crateFile
+            & C:\Windows\System32\tar.exe -xzf $crateFile -C $unpackDir
+            if (-not (Test-Path "$unpackDir\windows-$winVer\Cargo.toml")) { throw "Extracted windows-$winVer missing Cargo.toml" }
+            Remove-Item -Recurse -Force $winRsDir -ErrorAction SilentlyContinue
+            Move-Item -Path "$unpackDir\windows-$winVer" -Destination $winRsDir -Force
+          }
           Remove-Item -Force "C:\gecko-dev\.homura_ci_bootstrap.sh" -ErrorAction SilentlyContinue
 
       - name: Build Homura Branding Icons (ICO & PNGs)
@@ -146,6 +161,7 @@ jobs:
             'set -euo pipefail',
             'export MACH_HIDE_DEV_DRIVE_SUGGESTION=1',
             'export MOZCONFIG=/c/gecko-dev/mozconfig',
+            'export MOZ_WINDOWS_RS_DIR=C:/Users/runneradmin/.mozbuild/windows-rs',
             ('export PATH="' + $gitUnix + ':/c/Program Files/Git/cmd:/c/Program Files/Git/bin:/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/c/mozilla-build/bin:' + $cargoBinUnix + $llvmPath + $nasmPath + ':/c/mozilla-build/msys2/usr/bin:$PATH"'),
             'command -v git && git --version',
             'command -v python3 && python3 --version',
