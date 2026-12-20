@@ -71,11 +71,39 @@ jobs:
         shell: pwsh
         run: |
           $ref = "${{ github.event.inputs.gecko_ref || 'esr140' }}"
-          git clone --depth 1 --branch "$ref" https://github.com/mozilla-firefox/firefox.git C:\gecko-dev
+          git clone --filter=blob:none --branch "$ref" https://github.com/mozilla-firefox/firefox.git C:\gecko-dev
 
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Bootstrap Gecko Build Toolchain (Clean Upstream Tree)
+        shell: pwsh
+        run: |
+          $gitCmdDir = Split-Path -Parent (Get-Command git).Source
+          $gitUnix = "/" + $gitCmdDir.Substring(0, 1).ToLower() + ($gitCmdDir.Substring(2) -replace "\\", "/")
+          $cargoDir = Join-Path $env:USERPROFILE ".cargo\bin"
+          $cargoBinUnix = "/" + $cargoDir.Substring(0, 1).ToLower() + ($cargoDir.Substring(2) -replace "\\", "/")
+          $bootLines = @(
+            '#!/usr/bin/env bash',
+            'set -uo pipefail',
+            'export MACH_HIDE_DEV_DRIVE_SUGGESTION=1',
+            ('export PATH="' + $gitUnix + ':/c/Program Files/Git/cmd:/c/Program Files/Git/bin:/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/c/mozilla-build/bin:' + $cargoBinUnix + ':/c/mozilla-build/msys2/usr/bin:$PATH"'),
+            'cd /c/gecko-dev',
+            'python3 ./mach --no-interactive bootstrap --application-choice=browser --no-system-changes'
+          ) -join "`n"
+          [System.IO.File]::WriteAllText("C:\gecko-dev\.homura_ci_bootstrap.sh", ($bootLines + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+          $env:MSYSTEM = "MINGW64"
+          $env:MOZILLABUILD = "C:\mozilla-build"
+          C:\mozilla-build\msys2\usr\bin\bash.exe -lc "bash /c/gecko-dev/.homura_ci_bootstrap.sh"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "mach bootstrap could not fetch Taskcluster toolchain artifacts; installing local LLVM/NASM/cbindgen fallback..."
+            choco install -y nasm
+            if (-not (Test-Path "C:\Program Files\LLVM\bin\clang-cl.exe")) { choco install -y llvm }
+            cargo install --locked cbindgen
+            "FALLBACK=1" | Out-File -Encoding ascii "C:\gecko-dev\.homura_toolchain_fallback"
+          }
+          Remove-Item -Force "C:\gecko-dev\.homura_ci_bootstrap.sh" -ErrorAction SilentlyContinue
 
       - name: Build Homura Branding Icons (ICO & PNGs)
         shell: pwsh
@@ -94,25 +122,30 @@ jobs:
           } else {
             python scripts/apply_patches.py --gecko-dir C:\gecko-dev
           }
+          if (Test-Path "C:\gecko-dev\.homura_toolchain_fallback") {
+            Add-Content -Path "C:\gecko-dev\mozconfig" -Value "`nac_add_options --without-wasm-sandboxed-libraries"
+          }
 
-      - name: Bootstrap & Build Homura C++/Rust Binary
+      - name: Build & Package Homura C++/Rust Binary
         shell: pwsh
         run: |
           $gitCmdDir = Split-Path -Parent (Get-Command git).Source
           $gitUnix = "/" + $gitCmdDir.Substring(0, 1).ToLower() + ($gitCmdDir.Substring(2) -replace "\\", "/")
           $cargoDir = Join-Path $env:USERPROFILE ".cargo\bin"
           $cargoBinUnix = "/" + $cargoDir.Substring(0, 1).ToLower() + ($cargoDir.Substring(2) -replace "\\", "/")
+          $llvmPath = if (Test-Path "C:\Program Files\LLVM\bin") { ":/c/Program Files/LLVM/bin" } else { "" }
+          $nasmPath = if (Test-Path "C:\Program Files\NASM") { ":/c/Program Files/NASM" } else { "" }
           $lines = @(
             '#!/usr/bin/env bash',
             'set -euo pipefail',
+            'export MACH_HIDE_DEV_DRIVE_SUGGESTION=1',
             'export MOZCONFIG=/c/gecko-dev/mozconfig',
-            ('export PATH="' + $gitUnix + ':/c/Program Files/Git/cmd:/c/Program Files/Git/bin:/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/c/mozilla-build/bin:' + $cargoBinUnix + ':/c/mozilla-build/msys2/usr/bin:$PATH"'),
+            ('export PATH="' + $gitUnix + ':/c/Program Files/Git/cmd:/c/Program Files/Git/bin:/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/c/mozilla-build/bin:' + $cargoBinUnix + $llvmPath + $nasmPath + ':/c/mozilla-build/msys2/usr/bin:$PATH"'),
             'command -v git && git --version',
             'command -v python3 && python3 --version',
             'command -v rustc && rustc --version',
             'command -v cargo && cargo --version',
             'cd /c/gecko-dev',
-            'python3 ./mach --no-interactive bootstrap --application-choice=browser --no-system-changes',
             'python3 ./mach build',
             'python3 ./mach package'
           ) -join "`n"
