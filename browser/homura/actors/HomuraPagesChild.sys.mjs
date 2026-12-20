@@ -390,8 +390,15 @@ export class HomuraPagesChild extends JSWindowActorChild {
     const curatedStates = (this._curatedAddonStates = this._curatedAddonStates || new Map());
     let activeCategory = this._curatedActiveCategory || "all";
 
+    const findCuratedCard = (id) => {
+      for (const el of doc.querySelectorAll(".homura-curated-card")) {
+        if (el.dataset.curatedId === id) return el;
+      }
+      return null;
+    };
+
     const updateCuratedCardUi = (id) => {
-      const card = doc.querySelector(`.homura-curated-card[data-curated-id="${CSS.escape(id)}"]`);
+      const card = findCuratedCard(id);
       if (!card) return;
       const btn = card.querySelector(".homura-curated-install-btn");
       const statusPill = card.querySelector(".homura-curated-installed-pill");
@@ -422,7 +429,7 @@ export class HomuraPagesChild extends JSWindowActorChild {
 
     this._onCuratedAddonEvent = (ev) => {
       if (!ev?.id) return;
-      const card = doc.querySelector(`.homura-curated-card[data-curated-id="${CSS.escape(ev.id)}"]`);
+      const card = findCuratedCard(ev.id);
       if (card) {
         delete card.dataset.pending;
       }
