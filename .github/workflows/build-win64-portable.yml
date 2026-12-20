@@ -99,8 +99,9 @@ jobs:
         shell: pwsh
         run: |
           $gitCmdDir = Split-Path -Parent (Get-Command git).Source
-          $gitUnix = ($gitCmdDir -replace "\\", "/") -replace "^([A-Za-z]):", { '/' + $_.Groups[1].Value.ToLower() }
-          $cargoBinUnix = (($env:USERPROFILE + "\.cargo\bin") -replace "\\", "/") -replace "^([A-Za-z]):", { '/' + $_.Groups[1].Value.ToLower() }
+          $gitUnix = "/" + $gitCmdDir.Substring(0, 1).ToLower() + ($gitCmdDir.Substring(2) -replace "\\", "/")
+          $cargoDir = Join-Path $env:USERPROFILE ".cargo\bin"
+          $cargoBinUnix = "/" + $cargoDir.Substring(0, 1).ToLower() + ($cargoDir.Substring(2) -replace "\\", "/")
           $lines = @(
             '#!/usr/bin/env bash',
             'set -euo pipefail',
