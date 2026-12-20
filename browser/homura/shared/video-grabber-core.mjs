@@ -360,3 +360,84 @@ export function buildYtDlpCommandArgs({
   args.push("-P", outputDir, "-o", "%(title).100B [%(id)s].%(ext)s", "--", verdict.cleanUrl);
   return args;
 }
+
+export function deriveDisplayFilenameFromPath(filePath, targetExt = "") {
+  if (typeof filePath !== "string" || !filePath.trim()) return "";
+  const parts = filePath.trim().split(/[\\/]/);
+  const base = parts[parts.length - 1] || "";
+  if (!base) return "";
+  const cleanExt = typeof targetExt === "string" ? targetExt.replace(/^\./, "").trim() : "";
+  return base.replace(/\.f\d+(\.[a-z0-9]{2,5})$/i, cleanExt ? `.${cleanExt}` : "$1");
+}
+
+export function parseYtDlpOutputLine(rawLine) {
+  if (typeof rawLine !== "string") return null;
+  const line = rawLine.replace(/\x1b\[[0-9;]*m/g, "").trim();
+  if (!line) return null;
+
+  const mergerMatch = line.match(/^\[Merger\]\s+Merging formats into\s+"(.+)"$/i);
+  if (mergerMatch) {
+    return {
+      kind: "destination",
+      path: mergerMatch[1].trim(),
+      isFinal: true,
+      phase: "Muxing MP4...",
+    };
+  }
+
+  const extractMatch = line.match(/^\[ExtractAudio\]\s+Destination:\s+(.+)$/i);
+  if (extractMatch) {
+    return {
+      kind: "destination",
+      path: extractMatch[1].trim(),
+      isFinal: true,
+      phase: "Converting to MP3...",
+    };
+  }
+
+  const convertMatch = line.match(
+    /^\[(?:VideoRemuxer|VideoConvertor|Fixup[^\]]+)\]\s+(?:Converting[^;]*;\s*)?Destination:\s+(.+)$/i
+  );
+  if (convertMatch) {
+    return {
+      kind: "destination",
+      path: convertMatch[1].trim(),
+      isFinal: true,
+      phase: "Finalizing format...",
+    };
+  }
+
+  const alreadyMatch = line.match(/^\[download\]\s+(.+?)\s+has already been downloaded\s*$/i);
+  if (alreadyMatch) {
+    return {
+      kind: "already",
+      path: alreadyMatch[1].trim(),
+      percent: 100,
+    };
+  }
+
+  const destMatch = line.match(/^\[download\]\s+Destination:\s+(.+)$/i);
+  if (destMatch) {
+    return {
+      kind: "destination",
+      path: destMatch[1].trim(),
+      isFinal: false,
+    };
+  }
+
+  const pctMatch = line.match(
+    /^\[download\]\s+(\d+(?:\.\d+)?)%(?:\s+of\s+~?\s*([^\s]+))?(?:.*?\sat\s+([^\s]+))?(?:.*?\sETA\s+([^\s]+))?/i
+  );
+  if (pctMatch) {
+    const pct = Math.min(100, Math.max(0, Number(pctMatch[1])));
+    return {
+      kind: "progress",
+      percent: Number.isFinite(pct) ? pct : 0,
+      totalStr: pctMatch[2] || "",
+      speedStr: pctMatch[3] && pctMatch[3] !== "Unknown" ? pctMatch[3] : "",
+      etaStr: pctMatch[4] && pctMatch[4] !== "Unknown" ? pctMatch[4] : "",
+    };
+  }
+
+  return null;
+}

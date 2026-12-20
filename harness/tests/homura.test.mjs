@@ -11,7 +11,9 @@ import {
 } from "../../browser/homura/shared/updater-core.mjs";
 import {
   buildYtDlpCommandArgs,
+  deriveDisplayFilenameFromPath,
   isAllowedSocialVideoUrl,
+  parseYtDlpOutputLine,
   resolveSocialVideoTarget,
 } from "../../browser/homura/shared/video-grabber-core.mjs";
 import {
@@ -1103,4 +1105,30 @@ test("Add-ons Theme Filter & Social/YT Video Grabber: hides Firefox themes and e
   assert.throws(() =>
     buildYtDlpCommandArgs({ url: "https://www.netflix.com/watch/1", outputDir: "C:\\Downloads" })
   );
+
+  // yt-dlp line parser & display filename helper extract live download progress & final path
+  const p1 = parseYtDlpOutputLine("[download]  42.3% of   15.20MiB at    2.45MiB/s ETA 00:03");
+  assert.equal(p1?.kind, "progress");
+  assert.equal(p1?.percent, 42.3);
+  assert.equal(p1?.totalStr, "15.20MiB");
+  assert.equal(p1?.speedStr, "2.45MiB/s");
+  assert.equal(p1?.etaStr, "00:03");
+
+  const d1 = parseYtDlpOutputLine("[download] Destination: C:\\Users\\Test\\Downloads\\Demo [abc].f137.mp4");
+  assert.equal(d1?.kind, "destination");
+  assert.equal(d1?.isFinal, false);
+  assert.equal(deriveDisplayFilenameFromPath(d1?.path, "mp4"), "Demo [abc].mp4");
+
+  const m1 = parseYtDlpOutputLine('[Merger] Merging formats into "C:\\Users\\Test\\Downloads\\Demo [abc].mp4"');
+  assert.equal(m1?.kind, "destination");
+  assert.equal(m1?.isFinal, true);
+  assert.equal(m1?.path, "C:\\Users\\Test\\Downloads\\Demo [abc].mp4");
+
+  const e1 = parseYtDlpOutputLine("[ExtractAudio] Destination: C:\\Users\\Test\\Downloads\\Track [id].mp3");
+  assert.equal(e1?.kind, "destination");
+  assert.equal(e1?.isFinal, true);
+
+  const a1 = parseYtDlpOutputLine("[download] C:\\Users\\Test\\Downloads\\Saved.mp4 has already been downloaded");
+  assert.equal(a1?.kind, "already");
+  assert.equal(a1?.percent, 100);
 });

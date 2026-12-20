@@ -37,6 +37,206 @@ function readAllWorkspaces() {
 }
 
 let dlExitHookRegistered = false;
+let dlViewHooked = false;
+let hasUnseenDownloadDone = false;
+let dlBroadcastTimer = null;
+const externalDownloads = new Map();
+const seenGeckoFinished = new WeakSet();
+
+function revealOrLaunchPath(filePath, fallbackDir = "", launch = false) {
+  try {
+    if (filePath) {
+      const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+      file.initWithPath(filePath);
+      if (file.exists()) {
+        if (launch) file.launch();
+        else file.reveal();
+        return;
+      }
+    }
+    const targetDir = fallbackDir || (filePath ? PathUtils.parent(filePath) : "");
+    if (targetDir) {
+      const dir = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+      dir.initWithPath(targetDir);
+      if (dir.exists()) dir.reveal();
+    }
+  } catch {
+    // Ignore local explorer / player launch issues
+  }
+}
+
+async function ensureGeckoDownloadsView() {
+  if (dlViewHooked) return;
+  dlViewHooked = true;
+  try {
+    const list = await Downloads.getList(Downloads.ALL);
+    await list.addView({
+      onDownloadAdded(dl) {
+        if (dl?.succeeded) seenGeckoFinished.add(dl);
+        notifyDownloadsUpdated(false);
+      },
+      onDownloadChanged(dl) {
+        if (dl?.succeeded && !seenGeckoFinished.has(dl)) {
+          seenGeckoFinished.add(dl);
+          hasUnseenDownloadDone = true;
+          notifyDownloadsUpdated(true);
+          return;
+        }
+        notifyDownloadsUpdated(!!dl?.error);
+      },
+      onDownloadRemoved() {
+        notifyDownloadsUpdated(true);
+      },
+    });
+  } catch {
+    dlViewHooked = false;
+  }
+}
+
+async function computeDownloadBtnSummary() {
+  let activeCount = 0;
+  let pctSum = 0;
+  let activeLabel = "";
+
+  for (const ext of externalDownloads.values()) {
+    if (ext.status === "downloading" || ext.status === "processing") {
+      activeCount += 1;
+      pctSum += Math.max(0, Math.min(100, Number(ext.progress || 0)));
+      if (!activeLabel) activeLabel = ext.platformLabel || ext.filename || "";
+    }
+  }
+
+  try {
+    const list = await Downloads.getList(Downloads.ALL);
+    for (const dl of await list.getAll()) {
+      if (!dl.stopped && !dl.succeeded && !dl.error && !dl.canceled) {
+        activeCount += 1;
+        pctSum += Math.max(0, Math.min(100, Number(dl.progress || 0)));
+      }
+    }
+  } catch {
+    // Ignore list query error
+  }
+
+  return {
+    activeCount,
+    avgPct: activeCount > 0 ? Math.round(pctSum / activeCount) : 0,
+    activeLabel,
+  };
+}
+
+function applyDownloadBtnIndicator(doc, summary) {
+  const dlBtn = doc?.getElementById("homura-downloads-btn");
+  if (!dlBtn) return;
+  if (summary.activeCount > 0) {
+    dlBtn.dataset.dlState = "active";
+    dlBtn.classList.add("is-active");
+    dlBtn.title = `Downloads — ${summary.avgPct}%${summary.activeLabel ? ` (${summary.activeLabel})` : ""}`;
+  } else if (hasUnseenDownloadDone) {
+    dlBtn.dataset.dlState = "done";
+    dlBtn.classList.remove("is-active");
+    dlBtn.title = "Downloads — Completed (Click to view)";
+  } else {
+    delete dlBtn.dataset.dlState;
+    dlBtn.classList.remove("is-active");
+    dlBtn.title = "Downloads";
+  }
+}
+
+async function broadcastDownloadsUiState() {
+  const summary = await computeDownloadBtnSummary();
+  let winEnum;
+  try {
+    winEnum = Services.wm.getEnumerator("navigator:browser");
+  } catch {
+    return;
+  }
+  const wins = [];
+  while (winEnum.hasMoreElements()) {
+    const w = winEnum.getNext();
+    wins.push(w);
+    const drawer = w.document?.getElementById("homura-downloads-drawer");
+    if (drawer && !drawer.hidden) {
+      // User is actively viewing Downloads, so clear unseen badge.
+      hasUnseenDownloadDone = false;
+    }
+  }
+  for (const w of wins) {
+    applyDownloadBtnIndicator(w.document, summary);
+    const drawer = w.document?.getElementById("homura-downloads-drawer");
+    if (drawer && !drawer.hidden) {
+      drawer._render?.(false);
+    }
+  }
+}
+
+export function notifyDownloadsUpdated(immediate = false) {
+  const firstWin = Services.wm.getMostRecentWindow("navigator:browser");
+  if (!firstWin) return;
+  if (immediate) {
+    if (dlBroadcastTimer) {
+      firstWin.clearTimeout(dlBroadcastTimer);
+      dlBroadcastTimer = null;
+    }
+    broadcastDownloadsUiState().catch(() => {});
+    return;
+  }
+  if (dlBroadcastTimer) return;
+  dlBroadcastTimer = firstWin.setTimeout(() => {
+    dlBroadcastTimer = null;
+    broadcastDownloadsUiState().catch(() => {});
+  }, 140);
+}
+
+export function upsertExternalDownload(patch) {
+  if (!patch?.id) return null;
+  const prev = externalDownloads.get(patch.id);
+  const next = {
+    id: patch.id,
+    sourceUrl: "",
+    platformLabel: "Video",
+    filename: "Video Download",
+    targetPath: "",
+    downloadsDir: "",
+    status: "downloading",
+    progress: 0,
+    statusDetail: "",
+    totalBytes: 0,
+    errorMessage: "",
+    createdAt: prev?.createdAt || Date.now(),
+    ...prev,
+    ...patch,
+    updatedAt: Date.now(),
+  };
+  const statusChanged = !prev || prev.status !== next.status;
+  if (statusChanged && next.status === "succeeded") {
+    hasUnseenDownloadDone = true;
+  }
+  externalDownloads.set(next.id, next);
+
+  // Cap stored records to keep drawer snappy over long sessions.
+  if (externalDownloads.size > 40) {
+    for (const [k, v] of externalDownloads) {
+      if (externalDownloads.size <= 35) break;
+      if (v.status === "succeeded" || v.status === "error") {
+        externalDownloads.delete(k);
+      }
+    }
+  }
+
+  notifyDownloadsUpdated(statusChanged || next.status === "succeeded" || next.status === "error");
+  return next;
+}
+
+export function clearFinishedExternalDownloads() {
+  for (const [k, v] of externalDownloads) {
+    if (v.status === "succeeded" || v.status === "error") {
+      externalDownloads.delete(k);
+    }
+  }
+  hasUnseenDownloadDone = false;
+  notifyDownloadsUpdated(true);
+}
 
 function formatBytes(bytes) {
   const n = Number(bytes);
@@ -684,11 +884,13 @@ export async function capturePageScreenshot(win) {
 /* ================= Lightweight Downloads Drawer ================= */
 
 export function registerDownloadsExitHygiene() {
+  ensureGeckoDownloadsView().catch(() => {});
   if (dlExitHookRegistered) return;
   dlExitHookRegistered = true;
   Services.obs.addObserver(async () => {
     if (!Services.prefs.getBoolPref(PREF_CLEAR_DL_EXIT, true)) return;
     try {
+      externalDownloads.clear();
       const list = await Downloads.getList(Downloads.ALL);
       await list.removeFinished();
     } catch {
@@ -701,6 +903,8 @@ export function ensureDownloadsDrawer(win) {
   const doc = win.document;
   let drawer = doc.getElementById("homura-downloads-drawer");
   if (drawer) return drawer;
+
+  ensureGeckoDownloadsView().catch(() => {});
 
   drawer = doc.createElementNS(HTML_NS, "div");
   drawer.id = "homura-downloads-drawer";
@@ -756,23 +960,50 @@ export function ensureDownloadsDrawer(win) {
     try {
       const list = await Downloads.getList(Downloads.ALL);
       await list.removeFinished();
-      await refresh();
+      clearFinishedExternalDownloads();
+      await refresh(true);
     } catch {
       // ignore
     }
   });
 
-  const refresh = async () => {
-    listEl.replaceChildren();
-    let entries = [];
-    try {
-      const list = await Downloads.getList(Downloads.ALL);
-      entries = (await list.getAll()).slice().reverse().slice(0, 20);
-    } catch {
-      entries = [];
+  const refresh = async (fromOpen = false) => {
+    if (fromOpen && hasUnseenDownloadDone) {
+      hasUnseenDownloadDone = false;
+      computeDownloadBtnSummary()
+        .then((summary) => applyDownloadBtnIndicator(doc, summary))
+        .catch(() => {});
     }
 
-    if (entries.length === 0) {
+    listEl.replaceChildren();
+    const merged = [];
+
+    for (const ext of externalDownloads.values()) {
+      merged.push({
+        sortTime: Number(ext.createdAt) || 0,
+        isExternal: true,
+        ext,
+      });
+    }
+
+    try {
+      const list = await Downloads.getList(Downloads.ALL);
+      for (const dl of await list.getAll()) {
+        const rawTime = dl.startTime?.getTime ? dl.startTime.getTime() : Number(dl.startTime || 0);
+        merged.push({
+          sortTime: Number.isFinite(rawTime) ? rawTime : 0,
+          isExternal: false,
+          dl,
+        });
+      }
+    } catch {
+      // ignore Gecko list failure
+    }
+
+    merged.sort((a, b) => b.sortTime - a.sortTime);
+    const visible = merged.slice(0, 25);
+
+    if (visible.length === 0) {
       const empty = doc.createElementNS(HTML_NS, "div");
       empty.className = "homura-drawer-empty";
       empty.textContent = "No active or recent downloads.";
@@ -780,47 +1011,130 @@ export function ensureDownloadsDrawer(win) {
       return;
     }
 
-    for (const dl of entries) {
+    for (const item of visible) {
       const row = doc.createElementNS(HTML_NS, "div");
-      row.className = "homura-drawer-row";
+      row.className = "homura-drawer-row homura-dl-row";
 
       const openBtn = doc.createElementNS(HTML_NS, "button");
       openBtn.type = "button";
-      openBtn.className = "homura-drawer-item";
-      const fileName = PathUtils.filename(dl.target?.path || "") || dl.source?.url || "Download";
-      const sizeStr = formatBytes(dl.totalBytes || dl.currentBytes);
-      const stateStr = dl.succeeded
-        ? sizeStr || "Completed"
-        : dl.error
-          ? "Failed"
-          : dl.canceled
-            ? "Paused"
-            : `${dl.progress || 0}%`;
+      openBtn.className = "homura-drawer-item homura-dl-item";
 
+      const topRow = doc.createElementNS(HTML_NS, "div");
+      topRow.className = "homura-dl-top";
       const t = doc.createElementNS(HTML_NS, "strong");
-      t.textContent = fileName;
+      const badge = doc.createElementNS(HTML_NS, "span");
+      badge.className = "homura-dl-badge";
       const sub = doc.createElementNS(HTML_NS, "small");
-      sub.textContent = stateStr;
-      openBtn.append(t, sub);
-      openBtn.addEventListener("click", () => {
-        if (dl.succeeded) dl.launch?.();
-        else if (dl.canceled) dl.start?.();
-        else dl.showContainingDirectory?.();
-      });
+      sub.className = "homura-dl-sub";
+
+      let isActive = false;
+      let isProcessing = false;
+      let pct = 0;
+
+      if (item.isExternal) {
+        const ext = item.ext;
+        t.textContent = ext.filename || ext.platformLabel || "Video Download";
+        openBtn.title = ext.errorMessage || ext.targetPath || ext.sourceUrl || ext.filename || "";
+        pct = Math.max(0, Math.min(100, Number(ext.progress || 0)));
+
+        if (ext.status === "downloading") {
+          isActive = true;
+          badge.textContent = `${Math.round(pct)}%`;
+          sub.textContent = ext.statusDetail
+            ? `${ext.platformLabel} · ${ext.statusDetail}`
+            : `${ext.platformLabel} · Downloading...`;
+        } else if (ext.status === "processing") {
+          isActive = true;
+          isProcessing = true;
+          pct = Math.max(pct, 96);
+          badge.textContent = "Muxing";
+          badge.classList.add("is-processing");
+          sub.textContent = `${ext.platformLabel} · ${ext.statusDetail || "Converting & merging..."}`;
+        } else if (ext.status === "error") {
+          badge.textContent = "Failed";
+          badge.classList.add("is-error");
+          const shortErr = String(ext.errorMessage || "Download failed").slice(0, 56);
+          sub.textContent = `${ext.platformLabel} · ${shortErr}`;
+        } else {
+          const isAudio = /\.mp3$/i.test(ext.targetPath || ext.filename || "");
+          badge.textContent = isAudio ? "MP3" : "MP4";
+          badge.classList.add("is-done");
+          const sz = formatBytes(ext.totalBytes);
+          sub.textContent = `${ext.platformLabel} · ${sz || "Completed — Click to open"}`;
+        }
+
+        openBtn.addEventListener("click", () => {
+          if (ext.status === "succeeded") {
+            revealOrLaunchPath(ext.targetPath, ext.downloadsDir, true);
+          } else {
+            revealOrLaunchPath(ext.targetPath, ext.downloadsDir, false);
+          }
+        });
+      } else {
+        const dl = item.dl;
+        const fileName = PathUtils.filename(dl.target?.path || "") || dl.source?.url || "Download";
+        t.textContent = fileName;
+        openBtn.title = dl.target?.path || dl.source?.url || fileName;
+        const sizeStr = formatBytes(dl.totalBytes || dl.currentBytes);
+
+        if (dl.succeeded) {
+          badge.textContent = "Done";
+          badge.classList.add("is-done");
+          sub.textContent = sizeStr || "Completed";
+        } else if (dl.error) {
+          badge.textContent = "Failed";
+          badge.classList.add("is-error");
+          sub.textContent = "Download failed";
+        } else if (dl.canceled) {
+          badge.textContent = "Paused";
+          sub.textContent = sizeStr || "Paused";
+        } else {
+          isActive = true;
+          pct = Math.max(0, Math.min(100, Number(dl.progress || 0)));
+          badge.textContent = `${Math.round(pct)}%`;
+          sub.textContent = sizeStr ? `${formatBytes(dl.currentBytes) || "0 KB"} / ${sizeStr}` : "Downloading...";
+        }
+
+        openBtn.addEventListener("click", () => {
+          if (dl.succeeded) dl.launch?.();
+          else if (dl.canceled) dl.start?.();
+          else dl.showContainingDirectory?.();
+        });
+      }
+
+      topRow.append(t, badge);
+      openBtn.append(topRow, sub);
+
+      if (isActive) {
+        const track = doc.createElementNS(HTML_NS, "div");
+        track.className = `homura-dl-progress${isProcessing ? " is-processing" : ""}`;
+        const fill = doc.createElementNS(HTML_NS, "div");
+        fill.className = "homura-dl-progress-fill";
+        fill.style.width = `${Math.max(4, Math.min(100, Math.round(pct)))}%`;
+        track.appendChild(fill);
+        openBtn.appendChild(track);
+      }
 
       const dirBtn = doc.createElementNS(HTML_NS, "button");
       dirBtn.type = "button";
       dirBtn.className = "homura-drawer-remove";
       dirBtn.textContent = "Dir";
       dirBtn.title = "Open containing folder";
-      dirBtn.addEventListener("click", () => dl.showContainingDirectory?.());
+      dirBtn.addEventListener("click", () => {
+        if (item.isExternal) {
+          revealOrLaunchPath(item.ext.targetPath, item.ext.downloadsDir, false);
+        } else {
+          item.dl.showContainingDirectory?.();
+        }
+      });
 
       row.append(openBtn, dirBtn);
       listEl.appendChild(row);
     }
   };
 
-  drawer._refresh = refresh;
+  drawer._render = refresh;
+  drawer._refresh = () => refresh(true);
   drawer.append(head, listEl);
   doc.documentElement.appendChild(drawer);
   return drawer;

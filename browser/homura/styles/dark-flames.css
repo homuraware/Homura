@@ -2197,6 +2197,127 @@
     background-image: none !important;
     background-color: var(--homura-bg-surface) !important;
   }
+
+  /* Downloads Button Status Indicator & Live Progress Rows */
+  #homura-downloads-btn[data-dl-state]::after {
+    content: "";
+    box-sizing: content-box;
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    border: 1.5px solid #14111a;
+    pointer-events: none;
+  }
+
+  #homura-downloads-btn[data-dl-state="active"]::after {
+    background: var(--homura-flame-secondary, #f59e0b);
+    box-shadow: 0 0 8px var(--homura-flame-primary, #e25822);
+    animation: homura-dl-pulse 1.2s ease-in-out infinite;
+  }
+
+  #homura-downloads-btn[data-dl-state="done"]::after {
+    background: #34d399;
+    box-shadow: 0 0 6px rgba(52, 211, 153, 0.7);
+  }
+
+  @keyframes homura-dl-pulse {
+    0%, 100% {
+      transform: scale(0.95);
+      opacity: 0.85;
+    }
+    50% {
+      transform: scale(1.22);
+      opacity: 1;
+    }
+  }
+
+  .homura-dl-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    padding: 8px 9px;
+  }
+
+  .homura-dl-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .homura-dl-top strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--homura-text-primary);
+    min-width: 0;
+    flex: 1;
+  }
+
+  .homura-dl-badge {
+    flex-shrink: 0;
+    font-size: 10px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--homura-flame-secondary, #f59e0b);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .homura-dl-badge.is-done {
+    color: #34d399;
+    background: rgba(52, 211, 153, 0.14);
+    border-color: rgba(52, 211, 153, 0.25);
+  }
+
+  .homura-dl-badge.is-processing {
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.14);
+    border-color: rgba(251, 191, 36, 0.25);
+  }
+
+  .homura-dl-badge.is-error {
+    color: #f87171;
+    background: rgba(248, 113, 113, 0.14);
+    border-color: rgba(248, 113, 113, 0.25);
+  }
+
+  .homura-dl-sub {
+    margin-left: 0 !important;
+    font-size: 11px;
+    color: var(--homura-text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .homura-dl-progress {
+    width: 100%;
+    height: 4px;
+    margin-top: 2px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.09);
+    overflow: hidden;
+  }
+
+  .homura-dl-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--homura-flame-primary), var(--homura-flame-secondary));
+    transition: width 160ms ease;
+  }
+
+  .homura-dl-progress.is-processing .homura-dl-progress-fill {
+    animation: homura-dl-pulse 1.1s ease-in-out infinite;
+  }
 }
 
 /* Add-ons Manager (about:addons) — Mirrors New Tab Backdrop & Active Theme Forge Palette */

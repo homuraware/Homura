@@ -5,8 +5,11 @@
 
 import {
   buildYtDlpCommandArgs,
+  deriveDisplayFilenameFromPath,
   isAllowedSocialVideoUrl,
+  parseYtDlpOutputLine,
 } from "resource://homura/shared/video-grabber-core.mjs";
+import { upsertExternalDownload } from "resource://homura/WorkspaceAndTools.sys.mjs";
 
 const { Subprocess } = ChromeUtils.importESModule("resource://gre/modules/Subprocess.sys.mjs");
 const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
@@ -349,9 +352,28 @@ export const HomuraVideoGrabber = {
       quality,
     });
 
+    const targetExt = quality === "audio_mp3" ? "mp3" : "mp4";
+    const downloadId = `vg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    let displayFilename = `${verdict.label} Video.${targetExt}`;
+    let finalPath = "";
+    let candidatePath = "";
+    let destinationCount = 0;
+    let highestProgress = 2;
+
+    upsertExternalDownload({
+      id: downloadId,
+      sourceUrl: verdict.cleanUrl,
+      platformLabel: verdict.label,
+      filename: displayFilename,
+      downloadsDir,
+      status: "downloading",
+      progress: highestProgress,
+      statusDetail: "Starting...",
+    });
+
     if (win) {
       showGrabberToast(win, {
-        title: `Grabbing Best MP4 (${verdict.label})`,
+        title: `Grabbing Best ${quality === "audio_mp3" ? "MP3" : "MP4"} (${verdict.label})`,
         message: status.hasFfmpeg
           ? "Fetching highest video + audio stream and muxing cleanly to MP4..."
           : "Fetching progressive MP4 stream (install FFmpeg in Settings for 1080p/4K merging)...",
@@ -366,21 +388,119 @@ export const HomuraVideoGrabber = {
         stderr: "pipe",
       });
 
-      let lastPct = "";
+      let lastPctLabel = "";
       let stderrTail = "";
+      let stdoutBuf = "";
+
+      const handleStdoutLine = (line) => {
+        const parsed = parseYtDlpOutputLine(line);
+        if (!parsed) return;
+
+        if (parsed.kind === "already") {
+          finalPath = parsed.path;
+          displayFilename = deriveDisplayFilenameFromPath(parsed.path, targetExt) || displayFilename;
+          highestProgress = 100;
+          upsertExternalDownload({
+            id: downloadId,
+            filename: displayFilename,
+            targetPath: finalPath,
+            status: "processing",
+            progress: 100,
+            statusDetail: "Already downloaded — verifying...",
+          });
+          return;
+        }
+
+        if (parsed.kind === "destination") {
+          if (parsed.isFinal) {
+            finalPath = parsed.path;
+            displayFilename = deriveDisplayFilenameFromPath(parsed.path, targetExt) || displayFilename;
+            highestProgress = Math.max(highestProgress, 97);
+            if (win) {
+              const msgEl = win.document?.getElementById("homura-vg-msg");
+              if (msgEl) msgEl.textContent = parsed.phase || "Muxing highest quality streams...";
+            }
+            upsertExternalDownload({
+              id: downloadId,
+              filename: displayFilename,
+              targetPath: finalPath,
+              status: "processing",
+              progress: highestProgress,
+              statusDetail: parsed.phase || "Muxing format...",
+            });
+          } else {
+            destinationCount += 1;
+            candidatePath = parsed.path;
+            const nextName = deriveDisplayFilenameFromPath(parsed.path, targetExt);
+            if (nextName && (destinationCount === 1 || /\.(mp4|mkv|webm|mp3)$/i.test(nextName))) {
+              displayFilename = nextName;
+            }
+            const isSecondStream = destinationCount >= 2;
+            highestProgress = Math.max(highestProgress, isSecondStream ? 89 : 4);
+            upsertExternalDownload({
+              id: downloadId,
+              filename: displayFilename,
+              targetPath: candidatePath,
+              status: "downloading",
+              progress: highestProgress,
+              statusDetail: isSecondStream ? "Fetching audio track..." : "Fetching video track...",
+            });
+          }
+          return;
+        }
+
+        if (parsed.kind === "progress") {
+          const isAdaptivePrimary = destinationCount <= 1 && /\.f\d+\./i.test(candidatePath);
+          let scaledPct;
+          if (destinationCount >= 2) {
+            scaledPct = 89 + Math.round(parsed.percent * 0.08);
+          } else if (isAdaptivePrimary) {
+            scaledPct = Math.round(parsed.percent * 0.88);
+          } else {
+            scaledPct = Math.round(parsed.percent);
+          }
+          highestProgress = Math.max(highestProgress, Math.min(99, scaledPct));
+
+          const pctStr = `${Math.round(parsed.percent)}%`;
+          if (pctStr !== lastPctLabel) {
+            lastPctLabel = pctStr;
+            if (win) {
+              const msgEl = win.document?.getElementById("homura-vg-msg");
+              if (msgEl) msgEl.textContent = `Downloading best quality from ${verdict.label}: ${pctStr}`;
+            }
+          }
+
+          const detailParts = [
+            pctStr,
+            parsed.totalStr || "",
+            parsed.speedStr || "",
+            parsed.etaStr ? `ETA ${parsed.etaStr}` : "",
+          ].filter(Boolean);
+          upsertExternalDownload({
+            id: downloadId,
+            filename: displayFilename,
+            targetPath: finalPath || candidatePath,
+            status: "downloading",
+            progress: highestProgress,
+            statusDetail: detailParts.join(" · "),
+          });
+        }
+      };
+
       const readStdout = proc.stdout
         ? (async () => {
             while (true) {
               const chunk = await proc.stdout.readString();
               if (!chunk) break;
-              const m = chunk.match(/\[download\]\s+(\d+(?:\.\d+)?%)/);
-              if (m && m[1] !== lastPct) {
-                lastPct = m[1];
-                if (win) {
-                  const msgEl = win.document?.getElementById("homura-vg-msg");
-                  if (msgEl) msgEl.textContent = `Downloading best quality from ${verdict.label}: ${lastPct}`;
-                }
+              stdoutBuf += chunk;
+              const lines = stdoutBuf.split(/\r?\n/);
+              stdoutBuf = lines.pop() || "";
+              for (const line of lines) {
+                handleStdoutLine(line);
               }
+            }
+            if (stdoutBuf.trim()) {
+              handleStdoutLine(stdoutBuf);
             }
           })()
         : Promise.resolve();
@@ -399,26 +519,65 @@ export const HomuraVideoGrabber = {
         throw new Error(stderrTail.trim() || `yt-dlp exited with code ${exitCode}`);
       }
 
+      const resolvedPath = finalPath || candidatePath || "";
+      let totalBytes = 0;
+      if (resolvedPath) {
+        try {
+          const stat = await IOUtils.stat(resolvedPath);
+          totalBytes = Number(stat?.size || 0);
+          const exactName = PathUtils.filename(resolvedPath);
+          if (exactName) displayFilename = exactName;
+        } catch {
+          // Non-fatal if file already moved
+        }
+      }
+
+      upsertExternalDownload({
+        id: downloadId,
+        filename: displayFilename,
+        targetPath: resolvedPath,
+        downloadsDir,
+        status: "succeeded",
+        progress: 100,
+        totalBytes,
+        statusDetail: quality === "audio_mp3" ? "MP3 Completed" : "MP4 Completed",
+      });
+
       if (win) {
         showGrabberToast(win, {
           title: `${verdict.label} Video Saved`,
-          message: `Converted to best quality ${quality === "audio_mp3" ? "MP3" : "MP4"} in your Downloads folder.`,
+          message: `Saved ${displayFilename} (${quality === "audio_mp3" ? "MP3" : "MP4"}) to your Downloads folder.`,
           actions: [
             {
               label: "Open Downloads Folder",
               primary: true,
               onClick: () => {
-                const dir = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-                dir.initWithPath(downloadsDir);
-                dir.reveal();
+                const target = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+                target.initWithPath(resolvedPath || downloadsDir);
+                if (target.exists()) {
+                  target.reveal();
+                } else {
+                  const dir = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+                  dir.initWithPath(downloadsDir);
+                  dir.reveal();
+                }
               },
             },
           ],
           autoHideMs: 7000,
         });
       }
-      return { ok: true, platform: verdict.platform };
+      return { ok: true, platform: verdict.platform, targetPath: resolvedPath };
     } catch (err) {
+      upsertExternalDownload({
+        id: downloadId,
+        filename: displayFilename,
+        targetPath: finalPath || candidatePath || "",
+        downloadsDir,
+        status: "error",
+        errorMessage: String(err?.message || err),
+        statusDetail: "Failed",
+      });
       if (win) {
         showGrabberToast(win, {
           title: "Video Download Failed",
