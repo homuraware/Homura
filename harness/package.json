@@ -1,0 +1,11 @@
+{
+  "name": "homura-harness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local interactive preview harness and unit tests for Homura Browser",
+  "scripts": {
+    "preview": "node server.js",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

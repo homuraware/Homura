@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Homura Time Travel — Snapshot Lookup</title>
+  <link rel="icon" type="image/png" href="../../pages/shared/ember-favicon.png" />
+  <link rel="stylesheet" href="../../styles/theme-tokens.css" />
+  <link rel="stylesheet" href="./time-travel.css" />
+</head>
+<body>
+  <main class="tt-shell">
+    <section class="tt-panel">
+      <div class="tt-badge-row">
+        <span class="tt-pill">Homura Time Travel</span>
+        <span id="tt-reason-pill" class="tt-pill muted">No snapshot near target date</span>
+      </div>
+
+      <div class="tt-hero">
+        <img data-homura-icon="icon64.png" src="chrome://branding/content/icon64.png" alt="Homura" class="tt-logo" />
+        <div>
+          <h1 id="tt-heading">No capture found for this date</h1>
+          <p class="tt-target">Website: <strong id="tt-site-url">—</strong></p>
+          <p class="tt-target">Requested moment: <strong id="tt-target-dt">—</strong></p>
+        </div>
+      </div>
+
+      <div class="tt-grid">
+        <div class="tt-card" id="tt-closest-card">
+          <h2>Closest Available Capture</h2>
+          <p id="tt-closest-label">Checking archive index…</p>
+          <button type="button" id="tt-closest-btn" class="tt-btn primary" disabled="disabled">Jump to Closest Snapshot</button>
+        </div>
+
+        <div class="tt-card" id="tt-earliest-card">
+          <h2>Earliest Recorded Capture</h2>
+          <p id="tt-earliest-label">Checking archive index…</p>
+          <button type="button" id="tt-earliest-btn" class="tt-btn" disabled="disabled">Jump to First Snapshot</button>
+        </div>
+      </div>
+
+      <form id="tt-custom-form" class="tt-custom">
+        <label class="tt-input-group">
+          <span>Try another date</span>
+          <input type="date" id="tt-date-input" min="1996-05-01" required="required" />
+        </label>
+        <label class="tt-input-group">
+          <span>Time</span>
+          <input type="time" id="tt-time-input" value="12:00" required="required" />
+        </label>
+        <button type="submit" class="tt-btn">Travel to Date</button>
+      </form>
+
+      <div class="tt-footer">
+        <button type="button" id="tt-live-btn" class="tt-btn live">View Live Site (Bypass Once)</button>
+        <button type="button" id="tt-disable-btn" class="tt-btn ghost">Turn Off Time Travel</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./time-travel.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Homura Ember Flight — 16-Bit Arcade</title>
+  <link rel="icon" href="chrome://branding/content/favicon.ico" />
+  <link rel="stylesheet" href="chrome://homura/content/styles/theme-tokens.css" />
+  <link rel="stylesheet" href="chrome://homura/content/pages/arcade/ember-arcade.css" />
+</head>
+<body>
+  <main class="arcade-page">
+    <header class="arcade-header">
+      <div class="arcade-brand">
+        <img src="chrome://branding/content/icon128.png" alt="Homura" />
+        <div>
+          <h1>Ember Flight</h1>
+          <p>16-Bit Offline Arcade · Also appears automatically when pages cannot connect</p>
+        </div>
+      </div>
+      <div class="arcade-actions">
+        <button type="button" id="back-newtab-btn" class="ghost-btn">Back to Start Page</button>
+      </div>
+    </header>
+
+    <section id="ember-arcade-stage" class="arcade-stage-card"></section>
+
+    <footer class="arcade-tips">
+      <span><strong>Controls:</strong> Space, Up Arrow, W, or Click anywhere inside the canvas to flap</span>
+      <span><strong>Zero Telemetry:</strong> High scores stay locally inside your portable profile</span>
+    </footer>
+  </main>
+  <script type="module" src="chrome://homura/content/pages/arcade/ember-arcade.js"></script>
+</body>
+</html>

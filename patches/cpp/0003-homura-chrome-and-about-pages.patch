@@ -1,0 +1,60 @@
+From: Homura Project <dev@homura.invalid>
+Date: Sat, 19 Dec 2026 17:00:00 -0330
+Subject: [PATCH 3/3] Wire Homura Chrome Bootstrap, About Pages, and History Menu Removal
+
+Registers about:themeforge, routes about:newtab / about:home / about:settings /
+about:preferences to Homura internal pages, boots HomuraBootstrap in browser
+windows, and hides built-in History UI entrypoints.
+
+---
+ browser/components/about/AboutRedirector.cpp | 16 ++++++++++++----
+ browser/base/content/browser-init.js         |  7 +++++++
+ browser/base/content/browser.xhtml           |  3 +++
+ 3 files changed, 22 insertions(+), 4 deletions(-)
+
+diff --git a/browser/components/about/AboutRedirector.cpp b/browser/components/about/AboutRedirector.cpp
+--- a/browser/components/about/AboutRedirector.cpp
++++ b/browser/components/about/AboutRedirector.cpp
+@@ -88,12 +88,20 @@ static const RedirEntry kRedirMap[] = {
+-    {"home", "chrome://browser/content/blanktab.html", ...},
+-    {"newtab", "chrome://browser/content/newtab/newtab.html", ...},
+-    {"preferences", "chrome://browser/content/preferences/preferences.xhtml", ...},
++    // HOMURA_INTEGRATED: Route New Tab & Settings to Homura pages
++    {"home", "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml",
++     nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT |
++         nsIAboutModule::URI_CAN_LOAD_IN_CHILD |
++         nsIAboutModule::ALLOW_SCRIPT},
++    {"newtab", "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml",
++     nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT |
++         nsIAboutModule::URI_CAN_LOAD_IN_CHILD |
++         nsIAboutModule::ALLOW_SCRIPT},
++    {"preferences", "chrome://homura/content/pages/settings/homura-settings.xhtml",
++     nsIAboutModule::ALLOW_SCRIPT | nsIAboutModule::IS_SECURE_CHROME_UI},
++    {"settings", "chrome://homura/content/pages/settings/homura-settings.xhtml",
++     nsIAboutModule::ALLOW_SCRIPT | nsIAboutModule::IS_SECURE_CHROME_UI},
++    {"themeforge", "chrome://homura/content/pages/themeforge/theme-forge.xhtml",
++     nsIAboutModule::ALLOW_SCRIPT | nsIAboutModule::IS_SECURE_CHROME_UI},
+ };
+diff --git a/browser/base/content/browser-init.js b/browser/base/content/browser-init.js
+--- a/browser/base/content/browser-init.js
++++ b/browser/base/content/browser-init.js
+@@ -220,6 +220,13 @@ var gBrowserInit = {
+   _delayedStartup() {
++    // HOMURA_INTEGRATED: Boot Homura Thermal RAM, Theme Forge, Burner Tabs & Anti-AI
++    try {
++      const { HomuraBootstrap } = ChromeUtils.importESModule(
++        "resource:///modules/homura/HomuraBootstrap.sys.mjs"
++      );
++      HomuraBootstrap.initWindow(window);
++    } catch (ex) {
++      console.error("HomuraBootstrap init failed:", ex);
++    }
+     // Upstream delayed startup follows
+diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
+--- a/browser/base/content/browser.xhtml
++++ b/browser/base/content/browser.xhtml
+@@ -25,6 +25,9 @@
+   <link rel="stylesheet" href="chrome://browser/skin/browser.css"/>
++  <!-- HOMURA_INTEGRATED: Dark Flames at Night Chrome Stylesheet -->
++  <link rel="stylesheet" href="chrome://homura/content/styles/dark-flames.css"/>
+ </head>

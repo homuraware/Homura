@@ -1,0 +1,74 @@
+From: Homura Project <dev@homura.invalid>
+Date: Sat, 19 Dec 2026 16:10:00 -0330
+Subject: [PATCH 1/2] Strip AI/ML, Telemetry, Pocket, Shopping, and History Persistence
+
+Removes built-in Mozilla AI/ML modules, Pocket, Review Checker, and Telemetry
+uploaders from packaging while defaulting Places history recording to disabled
+so only Bookmarks persist.
+
+---
+ browser/components/moz.build                        | 10 +---------
+ toolkit/components/telemetry/moz.build              |  4 ++--
+ browser/app/profile/firefox.js                      | 18 ++++++++++++++++++
+ 3 files changed, 21 insertions(+), 11 deletions(-)
+
+diff --git a/browser/components/moz.build b/browser/components/moz.build
+--- a/browser/components/moz.build
++++ b/browser/components/moz.build
+@@ -18,15 +18,7 @@ DIRS += [
+     "downloads",
+     "enterprisepolicies",
+     "extensions",
+-    "genai",
+     "messagepreview",
+-    "newtab",
+-    "pocket",
+     "preferences",
+     "privatebrowsing",
+     "profiles",
+-    "shopping",
+-    "storybook",
+-    "syncedtabs",
+-    "urlbar",
++    "homura",
++    "urlbar",
+ ]
+diff --git a/toolkit/components/telemetry/moz.build b/toolkit/components/telemetry/moz.build
+--- a/toolkit/components/telemetry/moz.build
++++ b/toolkit/components/telemetry/moz.build
+@@ -6,8 +6,8 @@
+ # Disable telemetry data upload and ping generation at compile-time in Homura.
+ DEFINES["MOZ_HOMURA_ZERO_TELEMETRY"] = True
+ 
+-if CONFIG["MOZ_TELEMETRY_REPORTING"]:
+-    DEFINES["MOZ_TELEMETRY_ON_BY_DEFAULT"] = False
++# Keep minimal interface stubs only so XPCOM consumers do not break,
++# while ensuring no Glean/Telemetry pings are compiled or scheduled.
++DEFINES["MOZ_GLEAN_DISABLED"] = True
+diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
+--- a/browser/app/profile/firefox.js
++++ b/browser/app/profile/firefox.js
+@@ -1,3 +1,21 @@
++// === Homura Compile-Time Default Overrides ===
++pref("homura.fork.active", true);
++pref("browser.ml.enable", false);
++pref("browser.ml.chat.enabled", false);
++pref("browser.ml.linkPreview.enabled", false);
++pref("browser.tabs.groups.smart.enabled", false);
++pref("extensions.pocket.enabled", false);
++pref("toolkit.telemetry.enabled", false);
++pref("toolkit.telemetry.unified", false);
++pref("datareporting.healthreport.uploadEnabled", false);
++pref("datareporting.policy.dataSubmissionEnabled", false);
++pref("app.normandy.enabled", false);
++pref("dom.webnn.enabled", false);
++
++// Zero History: Bookmarks only
++pref("places.history.enabled", false);
++pref("browser.urlbar.suggest.history", false);
++pref("browser.urlbar.suggest.bookmark", true);
++pref("browser.urlbar.suggest.openpage", true);
++
+ // Upstream defaults follow below
+ // This Source Code Form is subject to the terms of the Mozilla Public
+ // License, v. 2.0. If a copy of the MPL was not distributed with this

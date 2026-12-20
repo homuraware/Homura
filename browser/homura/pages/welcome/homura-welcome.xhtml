@@ -1,0 +1,437 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thanks for Downloading Homura — Fast, Private &amp; Zero AI</title>
+  <link id="page-favicon" rel="icon" href="chrome://branding/content/favicon.ico" />
+  <link rel="stylesheet" href="chrome://homura/content/styles/theme-tokens.css" />
+  <link rel="stylesheet" href="chrome://homura/content/pages/welcome/homura-welcome.css" />
+</head>
+<body>
+  <!-- Vibrant Top Announcement Bar -->
+  <div class="hw-promo-bar">
+    <span class="hw-new-pill">PORTABLE</span>
+    <span class="hw-promo-text">Thanks for downloading Homura! Zero telemetry, zero AI bloat, and live RAM visibility are already active.</span>
+    <a class="hw-promo-link" href="#setup-stepper">Quick Setup →</a>
+  </div>
+
+  <!-- Sticky Navigation Chrome -->
+  <header class="hw-nav">
+    <div class="hw-nav-inner">
+      <a class="hw-brand" href="#hero-top">
+        <img data-homura-icon="icon48.png" src="chrome://branding/content/icon48.png" alt="Homura" />
+        <span class="hw-brand-name">Homura</span>
+        <span class="hw-brand-tag">Portable</span>
+      </a>
+      <nav class="hw-nav-links" aria-label="Welcome sections">
+        <a href="#value-grid">Why Homura</a>
+        <a href="#setup-stepper">3-Step Setup</a>
+        <a href="#feature-craft">Features</a>
+        <a href="#spec-matrix">Specs &amp; Shortcuts</a>
+      </nav>
+      <div class="hw-nav-actions">
+        <button type="button" id="hw-replay-tour-nav" class="hw-nav-ghost">Replay Tour</button>
+        <button type="button" class="hw-nav-cta" data-open-route="about:newtab">Open Start Page</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Showcase Banner (Deep Aubergine Macro Block with Curved Bottom) -->
+    <section id="hero-top" class="hw-hero-macro">
+      <div class="hw-hero-glow" aria-hidden="true"></div>
+      <div class="hw-container hw-hero-center">
+        <div class="hw-eyebrow-pill">THANKS FOR DOWNLOADING HOMURA PORTABLE</div>
+        <h1 class="hw-hero-title">Fast. Fiery.<br />Uninterrupted.</h1>
+        <p class="hw-hero-sub">
+          A lean Gecko browser built for high-FPS video streaming, razor-sharp privacy, and effortless memory control — with Google Gemini boxes, trackers, and telemetry ripped out before first boot.
+        </p>
+
+        <div class="hw-hero-ctas">
+          <button type="button" class="hw-btn-gold" data-open-route="about:newtab">Start Browsing Now →</button>
+          <button type="button" class="hw-btn-outline-light" data-open-route="about:addons#themeforge">Open Theme Forge</button>
+          <a class="hw-hero-text-link" href="#spec-matrix">See Privacy Defaults</a>
+        </div>
+
+        <!-- Centerpiece Browser Mockup Hero Showcase -->
+        <div class="hw-browser-showcase">
+          <div class="hw-mascot-crest" aria-hidden="true">
+            <img data-homura-icon="icon128.png" src="chrome://branding/content/icon128.png" alt="" />
+          </div>
+          <div class="hw-mockup-frame">
+            <div class="hw-mockup-tabs">
+              <button type="button" class="hw-mock-tab active" data-mock-tab="start">
+                <span class="hw-flame-dot cool"></span>
+                <span>Homura Start</span>
+                <span class="hw-mock-ram">28M</span>
+              </button>
+              <button type="button" class="hw-mock-tab" data-mock-tab="video">
+                <span class="hw-flame-dot warm"></span>
+                <span>YouTube 4K · Shielded</span>
+                <span class="hw-mock-ram">148M</span>
+              </button>
+              <button type="button" class="hw-mock-tab" data-mock-tab="search">
+                <span class="hw-flame-dot hot"></span>
+                <span>Clean Search (?udm=14)</span>
+                <span class="hw-mock-ram">54M</span>
+              </button>
+              <button type="button" class="hw-mock-tab" data-mock-tab="sleep">
+                <span class="hw-flame-dot ash"></span>
+                <span>Work Workspace · Asleep</span>
+                <span class="hw-mock-ram">0M</span>
+              </button>
+            </div>
+
+            <div class="hw-mockup-toolbar">
+              <div class="hw-mock-dots" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+              <div class="hw-mock-urlbar" id="hw-mock-urlbar">
+                <span class="hw-mock-shield">Anti-AI + uBlock Active</span>
+                <span class="hw-mock-url" id="hw-mock-url">homura://start · History Disabled</span>
+              </div>
+              <div class="hw-mock-badges">
+                <span class="hw-mock-chip tone-emerald" id="hw-live-ublock">uBlock ON</span>
+                <span class="hw-mock-chip tone-amber">Time Travel</span>
+                <span class="hw-mock-chip tone-violet">Workspaces</span>
+              </div>
+            </div>
+
+            <div class="hw-mockup-body">
+              <div class="hw-mockup-status-row">
+                <div class="hw-live-metric">
+                  <span class="hw-metric-label">LIVE BROWSER RAM</span>
+                  <strong id="hw-live-ram">—</strong>
+                  <span class="hw-metric-sub" id="hw-live-tabs">Thermal engine armed</span>
+                </div>
+                <div class="hw-live-metric">
+                  <span class="hw-metric-label">DEFAULT SEARCH</span>
+                  <strong id="hw-live-search">Startpage</strong>
+                  <span class="hw-metric-sub">Private · Switch anytime</span>
+                </div>
+                <div class="hw-live-metric">
+                  <span class="hw-metric-label">HISTORY LOGGING</span>
+                  <strong id="hw-live-history">Off by Default</strong>
+                  <span class="hw-metric-sub">In-memory Ctrl+Shift+T ready</span>
+                </div>
+                <div class="hw-live-metric">
+                  <span class="hw-metric-label">UPDATES &amp; PING</span>
+                  <strong>Manual Only</strong>
+                  <span class="hw-metric-sub">0 telemetry daemons</span>
+                </div>
+              </div>
+              <p class="hw-mockup-caption" id="hw-mock-tab-desc">
+                Click any mock tab above to preview how Homura protects streams while sleeping idle tabs cleanly down to 0 MB.
+              </p>
+            </div>
+          </div>
+          <a class="hw-scroll-pill" href="#value-grid">Scroll to explore Homura ↓</a>
+        </div>
+
+        <!-- 4-Card Pearl Squircle Value Grid -->
+        <section id="value-grid" class="hw-value-grid" aria-label="Core pillars">
+          <article class="hw-squircle-card">
+            <div class="hw-card-glyph tone-flame" aria-hidden="true">
+              <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="g-flame" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#ff6b35" />
+                    <stop offset="100%" stop-color="#9333ea" />
+                  </linearGradient>
+                </defs>
+                <path fill="url(#g-flame)" d="M24 6c4 7 12 11 12 21a12 12 0 1 1-24 0c0-5 2.5-9.5 6-12.5 0 4 2.2 6.5 4.5 7C21.5 16 22 10 24 6z" />
+              </svg>
+            </div>
+            <span class="hw-card-eyebrow">MEMORY</span>
+            <h2>Flame RAM &amp; 0 MB Sleep</h2>
+            <p>Every tab carries a color-shifting flame gauge. Hover for per-tab MB breakdown, sleep idle tabs cleanly, or freeze entire Workspaces at 0 MB.</p>
+          </article>
+
+          <article class="hw-squircle-card">
+            <div class="hw-card-glyph tone-violet" aria-hidden="true">
+              <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="g-shield" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#7542e5" />
+                    <stop offset="100%" stop-color="#e11d48" />
+                  </linearGradient>
+                </defs>
+                <path fill="url(#g-shield)" d="M24 5l15 5.5v11.8c0 9.6-6.2 18.2-15 20.7-8.8-2.5-15-11.1-15-20.7V10.5L24 5zm-3.2 21.8l-4.4-4.4-2.8 2.8 7.2 7.2 13-13-2.8-2.8-10.2 10.2z" />
+              </svg>
+            </div>
+            <span class="hw-card-eyebrow">ANTI-AI &amp; BLOCKING</span>
+            <h2>Zero Gemini. Zero Trackers.</h2>
+            <p>Strips Google AI Overviews cleanly with zero blank gaps, removes YouTube Ask &amp; Bing Copilot, kills WebNN APIs, and bundles uBlock Origin.</p>
+          </article>
+
+          <article class="hw-squircle-card">
+            <div class="hw-card-glyph tone-gold" aria-hidden="true">
+              <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="g-time" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#f59e0b" />
+                    <stop offset="100%" stop-color="#db2777" />
+                  </linearGradient>
+                </defs>
+                <path fill="url(#g-time)" d="M24 8a16 16 0 1 0 14.8 9.9l-3.7 1.5A12 12 0 1 1 24 12v5l7-6-7-6v3zm-2 8v10l8.2 4.8 2-3.4-6.2-3.6V16h-4z" />
+              </svg>
+            </div>
+            <span class="hw-card-eyebrow">TIME TRAVEL</span>
+            <h2>Built-In Wayback Machine</h2>
+            <p>Pick any year, date, and minute in one click to load historical snapshots cleanly while masking Wayback prefixes inside your top address bar.</p>
+          </article>
+
+          <article class="hw-squircle-card">
+            <div class="hw-card-glyph tone-crimson" aria-hidden="true">
+              <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="g-burner" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#fb7185" />
+                    <stop offset="100%" stop-color="#7c3aed" />
+                  </linearGradient>
+                </defs>
+                <path fill="url(#g-burner)" d="M12 10h24a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4zm4 8v4h16v-4H16zm0 8v4h10v-4H16z" />
+              </svg>
+            </div>
+            <span class="hw-card-eyebrow">ZERO TRACE</span>
+            <h2>No History + Scorch Mode</h2>
+            <p>History stays off by default while keeping instant Ctrl+Shift+T recovery in memory. Launch Scorch Mode (Ctrl+Shift+P) or single-tab Burners to leave zero ash behind.</p>
+          </article>
+        </section>
+
+        <!-- Switching & Onboarding 01-03 Interactive Stepper -->
+        <section id="setup-stepper" class="hw-stepper-section">
+          <div class="hw-stepper-copy">
+            <span class="hw-eyebrow-plain">FAST SETUP</span>
+            <h2>Fast to switch.<br />Effortless to dial in.</h2>
+            <p>
+              Bring bookmarks from Chrome, Edge, or Brave in a single local click, pick your local city news feed, and forge a custom dark chrome theme without ever creating an account.
+            </p>
+            <div class="hw-stepper-actions">
+              <button type="button" id="hw-auto-import-btn" class="hw-btn-violet">Import Chrome/Edge Bookmarks</button>
+              <button type="button" class="hw-btn-outline-light" data-open-route="about:settings">Open Privacy Settings</button>
+            </div>
+            <p class="hw-import-feedback" id="hw-import-status" aria-live="polite"></p>
+          </div>
+
+          <div class="hw-stepper-card">
+            <div class="hw-stepper-pills" role="tablist" aria-label="Setup steps">
+              <button type="button" class="hw-step-num active" data-hw-step="0">01</button>
+              <button type="button" class="hw-step-num" data-hw-step="1">02</button>
+              <button type="button" class="hw-step-num" data-hw-step="2">03</button>
+            </div>
+
+            <div class="hw-step-stage" id="hw-step-stage">
+              <span class="hw-step-tag" id="hw-step-tag">DAY-1 MIGRATION</span>
+              <h3 id="hw-step-title">Move your favorites locally in one click.</h3>
+              <p id="hw-step-body">
+                No cloud sync, no login walls, and zero data leaves your drive. Pull Chrome, Edge, or Brave bookmarks straight into Homura's clean Bookmarks Hub.
+              </p>
+              <div class="hw-step-chips" id="hw-step-chips">
+                <span>Chrome / Edge Auto-Scan</span>
+                <span>HTML Export Import</span>
+                <span>+ Add Any Folder</span>
+              </div>
+              <div class="hw-step-action-row">
+                <button type="button" id="hw-step-cta" class="hw-step-btn" data-open-route="about:settings">Open Importer in Settings →</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- High-Contrast White Canvas Section -->
+    <section id="feature-craft" class="hw-white-band">
+      <div class="hw-container">
+        <!-- Privacy Keyhole-Inspired Wave Card -->
+        <div class="hw-soft-banner">
+          <div class="hw-soft-wave" aria-hidden="true"></div>
+          <div class="hw-soft-crest">
+            <img data-homura-icon="icon64.png" src="chrome://branding/content/icon64.png" alt="Homura crest" />
+          </div>
+          <span class="hw-dark-eyebrow">PROTECTED BY DEFAULT</span>
+          <h2 class="hw-dark-heading">Privacy without changing<br />how you browse or stream.</h2>
+          <p class="hw-dark-sub">
+            Total Cookie Protection walls off cross-site trackers while keeping YouTube, Netflix, Spotify, and video calls smooth and unlocked with Streaming Shield and normal Mic/Camera prompts.
+          </p>
+          <div class="hw-pill-cluster">
+            <span>Total Cookie Isolation</span>
+            <span>Quad9 DoH Encryption</span>
+            <span>HTTPS-Only Mode</span>
+            <span>Streaming Shield ON</span>
+            <span>WebRTC Host Guard</span>
+          </div>
+        </div>
+
+        <!-- Asymmetric Bento Showcase -->
+        <div class="hw-bento-header">
+          <span class="hw-dark-eyebrow">EVERYDAY CRAFT</span>
+          <h2 class="hw-dark-heading">Built to respect your PC,<br />not sell your attention.</h2>
+        </div>
+
+        <div class="hw-bento-grid">
+          <article class="hw-bento-card hw-bento-lilac hw-bento-tall">
+            <div>
+              <span class="hw-dark-eyebrow">WORKSPACE &amp; POWER TOOLS</span>
+              <h3>Side-by-side Split Tabs,<br />Reader Mode &amp; Clean Shots.</h3>
+              <p>
+                Open two tabs in one frame using Split View (<code>Ctrl+Alt+S</code>) complete with a floating <strong>Swap · Unsplit · Close Pane</strong> bar, switch clutter-heavy articles into low-RAM Reader Mode (<code>Ctrl+Alt+R</code>), boost quiet video streams up to 300%, and customize your top-right toolbar down to zero clutter.
+              </p>
+            </div>
+            <div class="hw-bento-mini-ui">
+              <div class="hw-mini-capsule">
+                <span>⇄ Swap</span>
+                <span>⤢ Unsplit</span>
+                <span>× Close Pane</span>
+              </div>
+              <div class="hw-bento-cta-group">
+                <button type="button" class="hw-btn-dark" data-open-route="about:settings">Customize Toolbar Buttons</button>
+                <button type="button" class="hw-btn-subtle-dark" data-open-route="about:ember">Play Offline Ember Arcade</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="hw-bento-card hw-bento-dark">
+            <span class="hw-light-eyebrow">ZERO BACKGROUND BLOAT</span>
+            <h3>On-demand updates only.</h3>
+            <p>
+              We stripped <code>crashreporter.exe</code>, <code>pingsender.exe</code>, <code>updater.exe</code>, <code>maintenanceservice.exe</code>, and <code>default-browser-agent.exe</code> right out of the package. Nothing phones home and nothing updates behind your back.
+            </p>
+            <div class="hw-dark-tags">
+              <span>Smart Obsidian Auto-Dark</span>
+              <span>Built-In Dark PDF Viewer</span>
+              <span>1-Click Portable Backup</span>
+            </div>
+          </article>
+
+          <article class="hw-bento-card hw-bento-gold-pill">
+            <div>
+              <span class="hw-gold-eyebrow">YOUR CHOICE</span>
+              <h3>AI never gets forced into your search or chrome.</h3>
+            </div>
+            <button type="button" class="hw-gold-arrow" data-open-route="about:settings" title="Configure Anti-AI Shield in Settings" aria-label="Configure Anti-AI Shield in Settings">→</button>
+          </article>
+        </div>
+
+        <!-- Comparison & Keyboard Shortcuts Matrix -->
+        <section id="spec-matrix" class="hw-spec-section">
+          <div class="hw-spec-col">
+            <span class="hw-dark-eyebrow">HOW HOMURA DIFFERS</span>
+            <h3>Homura Portable vs. Stock Browsers</h3>
+            <div class="hw-compare-table">
+              <div class="hw-compare-row hw-compare-head">
+                <span>Area</span>
+                <span>Homura Portable</span>
+                <span>Standard Default</span>
+              </div>
+              <div class="hw-compare-row">
+                <strong>AI &amp; Search Boxes</strong>
+                <span class="tone-good">ML/Sidebar off + Gemini stripped cleanly</span>
+                <span class="tone-muted">Bundled AI banners &amp; sidebar</span>
+              </div>
+              <div class="hw-compare-row">
+                <strong>Telemetry &amp; Services</strong>
+                <span class="tone-good">Binaries removed &amp; locked off</span>
+                <span class="tone-muted">Health pings &amp; background services</span>
+              </div>
+              <div class="hw-compare-row">
+                <strong>Tab RAM &amp; Idling</strong>
+                <span class="tone-good">Per-tab Flame meter + Workspaces</span>
+                <span class="tone-muted">Single task manager window</span>
+              </div>
+              <div class="hw-compare-row">
+                <strong>Browsing History</strong>
+                <span class="tone-good">Off by default (RAM Ctrl+Shift+T)</span>
+                <span class="tone-muted">Logged to disk continuously</span>
+              </div>
+              <div class="hw-compare-row">
+                <strong>Installation</strong>
+                <span class="tone-good">Single portable folder</span>
+                <span class="tone-muted">System-wide installer &amp; tasks</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hw-spec-col">
+            <span class="hw-dark-eyebrow">FAST KEYS &amp; HIDDEN ROUTES</span>
+            <h3>Built-In Shortcuts &amp; Internals</h3>
+            <div class="hw-shortcut-list">
+              <div class="hw-shortcut-item"><kbd>Ctrl + K</kbd><span>Open Command Palette (jump tabs, tools &amp; internals)</span></div>
+              <div class="hw-shortcut-item"><kbd>Ctrl + Alt + S</kbd><span>Toggle Side-by-Side Split View + floating controls</span></div>
+              <div class="hw-shortcut-item"><kbd>Ctrl + Alt + R</kbd><span>Toggle clean low-RAM Reader Mode</span></div>
+              <div class="hw-shortcut-item"><kbd>Ctrl + Shift + S</kbd><span>Save full PNG Screenshot to Downloads + clipboard</span></div>
+              <div class="hw-shortcut-item"><kbd>Ctrl + Shift + T</kbd><span>Restore last closed tab from volatile memory</span></div>
+              <div class="hw-shortcut-item"><kbd>about:ember</kbd><span>Play the hidden 16-bit Firebird offline arcade anytime</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Violet Gradient Privacy Guarantee Banner -->
+        <section class="hw-pledge-banner">
+          <div>
+            <h2>Homura stays strictly inside your portable folder.</h2>
+            <p>Review our Privacy Policy, third-party endpoint disclosures, Multi-Jurisdiction Terms, and MPL-2.0 / GPLv3 notices anytime.</p>
+          </div>
+          <div class="hw-hero-ctas">
+            <button type="button" class="hw-btn-outline-white" data-open-route="about:legal">Privacy, Terms &amp; Licenses</button>
+            <button type="button" class="hw-btn-outline-light" data-open-route="about:settings">Settings</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- Lower Dark Macro Section + Oversized Stadium Pill Finale + Footer -->
+    <section class="hw-finale-macro">
+      <div class="hw-container">
+        <div class="hw-stadium-wrap">
+          <div class="hw-stadium-crest" aria-hidden="true">
+            <img data-homura-icon="icon128.png" src="chrome://branding/content/icon128.png" alt="" />
+          </div>
+          <button type="button" class="hw-stadium-cta" data-open-route="about:newtab">
+            <span>Launch Homura</span>
+          </button>
+        </div>
+
+        <footer class="hw-footer">
+          <div class="hw-footer-cols">
+            <div>
+              <h4>Core Pages</h4>
+              <button type="button" data-open-route="about:newtab">Start Page (Nightfall Hearth)</button>
+              <button type="button" data-open-route="about:addons#themeforge">Theme Forge Studio</button>
+              <button type="button" data-open-route="about:settings">Privacy &amp; Settings</button>
+              <button type="button" data-open-route="about:timetravel">Wayback Time Travel</button>
+            </div>
+            <div>
+              <h4>Engine &amp; Diagnostics</h4>
+              <button type="button" data-open-route="about:policies">Active Zero-AI Policies</button>
+              <button type="button" data-open-route="about:processes">Process &amp; Memory View</button>
+              <button type="button" data-open-route="about:support">Hardware &amp; Codec Support</button>
+              <button type="button" data-open-route="about:ember">Ember Flight Arcade</button>
+            </div>
+            <div>
+              <h4>Welcome &amp; Migration</h4>
+              <button type="button" id="hw-footer-tour-btn">Replay 8-Step Setup Tour</button>
+              <button type="button" id="hw-footer-import-btn">Auto-Import Chrome/Edge Bookmarks</button>
+              <button type="button" data-open-route="about:addons">Manage uBlock Origin</button>
+              <button type="button" data-open-route="about:legal">Privacy Policy, Terms &amp; Licenses</button>
+            </div>
+          </div>
+
+          <div class="hw-footer-bottom">
+            <div class="hw-footer-brand">
+              <img data-homura-icon="icon32.png" src="chrome://branding/content/icon32.png" alt="" />
+              <span>Homura Browser · Dark Flames Portable Edition</span>
+            </div>
+            <span class="hw-footer-legal">Zero Telemetry · Zero Forced AI · History Off by Default · All local data stays on disk.</span>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="chrome://homura/content/pages/welcome/homura-welcome.js"></script>
+</body>
+</html>

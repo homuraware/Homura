@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Homura Settings</title>
+  <link id="page-favicon" rel="icon" href="chrome://branding/content/favicon.ico" />
+  <link rel="stylesheet" href="chrome://homura/content/styles/theme-tokens.css" />
+  <link rel="stylesheet" href="chrome://homura/content/pages/settings/homura-settings.css" />
+</head>
+<body>
+  <div class="settings-shell">
+    <aside class="settings-nav">
+      <div class="nav-brand">
+        <img class="brand-logo" src="chrome://branding/content/icon64.png" alt="Homura" />
+        <div>
+          <span class="brand-name">Homura</span>
+          <span class="brand-tag">Settings</span>
+        </div>
+      </div>
+      <button type="button" class="nav-btn active" data-tab="privacy">Privacy &amp; Security</button>
+      <button type="button" class="nav-btn" data-tab="performance">Performance &amp; Memory</button>
+      <button type="button" class="nav-btn" data-tab="appearance">Appearance</button>
+      <button type="button" class="nav-btn" data-tab="timetravel">Time Travel</button>
+      <button type="button" class="nav-btn" data-tab="updates">Updates &amp; Backup</button>
+      <button type="button" class="nav-btn" data-tab="internals">Internals &amp; Diagnostics</button>
+
+      <p class="nav-footnote">Portable · No telemetry · No history</p>
+    </aside>
+
+    <main class="settings-content">
+      <section class="panel active" id="panel-privacy">
+        <h1>Privacy &amp; Security</h1>
+        <p class="subtitle">Manage content blocking, Anti-AI filtering, URL hygiene, and history-free browsing.</p>
+
+        <div class="card">
+          <h2>Core Protection</h2>
+          <label class="toggle"><span>Total Cookie Protection (Site-Isolated Cookies)</span><input type="checkbox" data-pref="privacy.totalCookieProtection" /></label>
+          <label class="toggle"><span>HTTPS-Only Mode</span><input type="checkbox" data-pref="privacy.httpsOnly" /></label>
+          <label class="toggle"><span>WebRTC IP Leak Guard</span><input type="checkbox" data-pref="privacy.webrtcGuard" /></label>
+          <label class="toggle"><span>Enable DRM Playback (for Netflix / Spotify / Twitch)</span><input type="checkbox" data-pref="privacy.drmEnabled" /></label>
+          <label class="toggle"><span>Keep Local Offline Password Vault</span><input type="checkbox" data-pref="privacy.passwordVault" /></label>
+          <label class="toggle"><span>Save Browsing History (Optional &#x2014; Disabled by Default)</span><input type="checkbox" data-pref="privacy.historyEnabled" /></label>
+          <label class="toggle danger"><span>1-Click Strict Anti-Fingerprinting (May alter dark mode/timezone on sites)</span><input type="checkbox" data-pref="privacy.strictAntiFingerprinting" /></label>
+          <label class="toggle danger"><span>1-Click Clear Cookies &amp; Site Data on Exit</span><input type="checkbox" data-pref="privacy.clearOnExit" /></label>
+          <div class="card-footer">
+            <button type="button" id="open-passwords-btn" class="ghost-btn">Open Saved Passwords (about:logins)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Anti-AI Shield &amp; Content Hygiene</h2>
+          <label class="toggle"><span>Enable Built-in Anti-AI Shield</span><input type="checkbox" data-pref="privacy.antiAiEnabled" /></label>
+          <label class="toggle"><span>Strip Google Gemini / AI Overview Boxes &amp; Popups</span><input type="checkbox" data-pref="privacy.antiAiGoogleGeminiStrip" /></label>
+          <label class="toggle"><span>Force Google Classic Web Search (?udm=14)</span><input type="checkbox" data-pref="privacy.antiAiGoogleClassicUdm14" /></label>
+          <label class="toggle"><span>Strip YouTube Ask, Amazon Rufus, Reddit Answers &amp; Bing Copilot</span><input type="checkbox" data-pref="privacy.antiAiSocialVideoStrip" /></label>
+          <label class="toggle"><span>Block Local Browser WebNN / AI Hardware APIs</span><input type="checkbox" data-pref="privacy.antiAiBlockWebNN" /></label>
+          <label class="toggle"><span>Strip Tracking Query Parameters (utm_*, fbclid, gclid, si)</span><input type="checkbox" data-pref="privacy.stripTrackingParams" /></label>
+          <label class="toggle"><span>Block Floating "Sign in with Google" Popups</span><input type="checkbox" data-pref="privacy.blockGoogleOneTap" /></label>
+          <label class="toggle"><span>Block Website Notification Prompts by Default</span><input type="checkbox" data-pref="privacy.blockNotifications" /></label>
+          <label class="toggle"><span>Pause Non-Muted Autoplay Audio/Video Until Clicked</span><input type="checkbox" data-pref="privacy.blockAutoplay" /></label>
+          <label class="toggle"><span>Auto-Clear Completed Downloads List on Exit (Files Stay Saved)</span><input type="checkbox" data-pref="privacy.clearDownloadsOnExit" /></label>
+        </div>
+
+        <div class="card">
+          <h2>Malicious Domain DNS-over-HTTPS (DoH)</h2>
+          <label class="field">
+            <span>DNS Resolver</span>
+            <select data-pref="privacy.dohProvider">
+              <option value="https://dns.quad9.net/dns-query">Quad9 Malware Shield (Recommended)</option>
+              <option value="https://base.dns.mullvad.net/dns-query">Mullvad Malware + Ad + Tracker DNS</option>
+              <option value="https://security.cloudflare-dns.com/dns-query">Cloudflare Malware Blocking</option>
+              <option value="disabled">System Default DNS</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="card">
+          <h2>Site Exceptions &amp; Quick Clear</h2>
+          <p id="site-exceptions-summary">Checking active per-site Anti-AI and Auto Dark exceptions…</p>
+          <div class="actions-row">
+            <button type="button" id="reset-exceptions-btn" class="ghost-btn">Reset Site Exceptions</button>
+            <button type="button" id="clear-site-data-btn" class="danger-btn">Clear All Site Cookies &amp; Cache Now</button>
+            <button type="button" id="open-legal-hub-btn" class="ghost-btn">Privacy Policy, Terms &amp; Licenses</button>
+          </div>
+          <p id="privacy-action-msg" class="status-msg"></p>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-performance">
+        <h1>Performance &amp; Thermal RAM Engine</h1>
+        <p class="subtitle">Ember → Smolder → Ash lifecycle keeps streaming tabs locked at full speed while draining idle tab memory.</p>
+
+        <div class="card">
+          <h2>Thermal Tab Lifecycle</h2>
+          <label class="field">
+            <span>Smolder Timer (Minutes before throttling JS timers &amp; dropping image caches)</span>
+            <input type="number" min="1" max="60" data-pref="performance.smolderMinutes" />
+          </label>
+          <label class="field">
+            <span>Ash Timer (Minutes before sleeping idle tab to 0 MB)</span>
+            <input type="number" min="2" max="240" data-pref="performance.ashMinutes" />
+          </label>
+          <label class="toggle"><span>Streaming Shield (Never sleep or throttle video/audio/DRM tabs)</span><input type="checkbox" data-pref="performance.streamingShield" /></label>
+          <label class="field">
+            <span>Auto-Sleep RAM Ceiling (MB)</span>
+            <input type="number" min="512" max="32768" step="256" data-pref="performance.ramCeilingMb" />
+          </label>
+          <label class="field">
+            <span>Always-Awake Domains (comma-separated)</span>
+            <input type="text" class="wide-input" placeholder="e.g. twitch.tv, mail.proton.me" data-pref="performance.keepAwakeHosts" />
+          </label>
+        </div>
+
+        <div class="card">
+          <h2>Per-Tab RAM Badge &amp; Process Budget</h2>
+          <label class="toggle"><span>Show Live RAM Badge on Top Tabs</span><input type="checkbox" data-pref="performance.ramBadgeEnabled" /></label>
+          <label class="field">
+            <span>Badge Style</span>
+            <select data-pref="performance.ramBadgeDisplayMode">
+              <option value="flame">Flame Icon — Heat-reactive fire icon (Recommended)</option>
+              <option value="flame-hover">Flame + Hover Number — Icon at rest, shows MB on hover</option>
+              <option value="hybrid">Flame + Number — Fire icon with live MB readout</option>
+              <option value="number">Number Only — Classic 42M / 1.2G pill</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Badge Unit Format</span>
+            <select data-pref="performance.ramBadgeUnitMode">
+              <option value="compact">Compact (48M / 1.2G)</option>
+              <option value="explicit">Explicit (48 MB / 1.2 GB)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Content Process Mode</span>
+            <select data-pref="performance.processMode">
+              <option value="pooled-low-ram">Ultra-Low RAM Pooled Processes (Recommended)</option>
+              <option value="strict-fission">Strict Site Isolation (Fission per origin)</option>
+            </select>
+          </label>
+          <label class="toggle"><span>Hardware Video Acceleration (AV1 / VP9 / D3D11)</span><input type="checkbox" data-pref="performance.hardwareVideoDecode" /></label>
+          <label class="toggle"><span>Restore Non-Burner Tabs on Startup (Keeps Disk History Off)</span><input type="checkbox" data-pref="performance.restoreNonBurnerSession" /></label>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-appearance">
+        <h1>Appearance</h1>
+        <p class="subtitle">Configure automatic website dark mode, layout controls, and browser chrome themes.</p>
+
+        <div class="card">
+          <h2>Website Auto Dark Mode (Obsidian Web)</h2>
+          <label class="field">
+            <span>Auto Dark Mode Policy</span>
+            <select data-pref="appearance.autoDarkMode">
+              <option value="smart">Smart — Darken light pages, keep native dark sites</option>
+              <option value="always">Force dark on all websites</option>
+              <option value="off">Off</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Warm Night Filter Tint (0–25%)</span>
+            <input type="number" min="0" max="25" data-pref="appearance.autoDarkWarmth" />
+          </label>
+          <label class="toggle"><span>Dark PDF Viewer Canvas</span><input type="checkbox" data-pref="appearance.darkPdf" /></label>
+        </div>
+
+        <div class="card">
+          <h2>Homepage &amp; Startup</h2>
+          <label class="field">
+            <span>Homepage (Opens on Launch &amp; Home Button)</span>
+            <select data-pref="appearance.homepageMode" id="settings-homepage-mode">
+              <option value="homura">Homura Start Page (Nightfall Hearth)</option>
+              <option value="blank">Clean Blank Page (about:blank)</option>
+              <option value="custom">Custom Website URL</option>
+            </select>
+          </label>
+          <label class="field" id="settings-homepage-url-row">
+            <span>Custom Homepage URL</span>
+            <input type="text" class="wide-input" placeholder="https://www.startpage.com" data-pref="appearance.homepageUrl" id="settings-homepage-url" />
+          </label>
+        </div>
+
+        <div class="card">
+          <h2>Layout &amp; Theme</h2>
+          <label class="toggle"><span>Vertical tabs</span><input type="checkbox" data-pref="appearance.verticalTabs" /></label>
+          <label class="toggle"><span>Show bookmarks toolbar</span><input type="checkbox" data-pref="appearance.bookmarksBar" /></label>
+          <label class="toggle"><span>Picture-in-Picture video toggle</span><input type="checkbox" data-pref="appearance.pictureInPicture" /></label>
+          <label class="toggle"><span>Start page ember particles</span><input type="checkbox" data-pref="appearance.emberParticles" /></label>
+          <label class="toggle"><span>Atmospheric menu &amp; drawer backdrops</span><input type="checkbox" data-pref="appearance.atmosphericMenus" /></label>
+          <div class="card-footer">
+            <button type="button" id="launch-forge-btn" class="flame-btn">Open Theme Forge</button>
+          </div>
+        </div>
+
+        <div class="card" id="settings-toolbar-card">
+          <h2>Toolbar Buttons (Pinned on Top Bar)</h2>
+          <p class="meta-line">Choose which Homura buttons stay pinned next to the address bar. Hidden tools stay ready inside <strong>☰</strong> and Ctrl+K.</p>
+          <div id="settings-toolbar-grid" class="toolbar-pins-grid"></div>
+          <div class="card-footer">
+            <button type="button" id="reset-toolbar-pins-btn" class="ghost-btn">Reset Defaults (Slim 6)</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-timetravel">
+        <h1>Time Travel (Wayback Web Archive)</h1>
+        <p class="subtitle">Load historical website snapshots from any date while cleanly masking Wayback prefixes inside your top address bar. Also available via the top-right clock icon or Ctrl+K.</p>
+
+        <div class="card">
+          <h2>Archive Schedule &amp; Target Timestamp</h2>
+          <label class="toggle"><span>Enable Time Travel Mode</span><input type="checkbox" data-pref="timeTravel.enabled" /></label>
+          <label class="field">
+            <span>Target Date (YYYY-MM-DD)</span>
+            <input type="date" min="1996-05-01" data-pref="timeTravel.targetDate" />
+          </label>
+          <label class="field">
+            <span>Target Time (HH:MM)</span>
+            <input type="time" data-pref="timeTravel.targetTime" />
+          </label>
+          <div class="field">
+            <span>Quick Era Presets</span>
+            <div id="settings-tt-eras" class="era-chip-row"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Address Bar Masking &amp; Live Search Routing</h2>
+          <label class="toggle"><span>Hide Wayback Machine URL Wrapper in Address Bar</span><input type="checkbox" data-pref="timeTravel.hideArchiveUrl" /></label>
+          <label class="toggle"><span>Strip Wayback Machine Top Banner Inside Pages</span><input type="checkbox" data-pref="timeTravel.stripBanner" /></label>
+          <label class="toggle"><span>Keep Search Engine Queries Live in Present</span><input type="checkbox" data-pref="timeTravel.bypassSearches" /></label>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-updates">
+        <h1>Updates &amp; Backup</h1>
+        <p class="subtitle">Zero background update polling. Updates run strictly when you ask.</p>
+
+        <div class="card">
+          <h2>On-Demand Portable Updater</h2>
+          <p class="meta-line">Installed Build: <strong id="current-version-label">0.1.0</strong></p>
+          <p class="meta-line">Last Manual Check: <strong id="last-checked-label">Never (On-demand only)</strong></p>
+          <label class="field">
+            <span>Update Policy</span>
+            <select data-pref="updates.mode">
+              <option value="manual">Manual Only — Never check automatically (Recommended)</option>
+              <option value="notify_on_check">Show Release Notes Only When Checked</option>
+              <option value="offline">Completely Offline (Disable update button)</option>
+            </select>
+          </label>
+          <div class="actions-row">
+            <button type="button" id="manual-update-btn" class="flame-btn">Check for Updates Now</button>
+            <button type="button" id="replay-welcome-btn" class="ghost-btn">Launch Welcome Tour</button>
+          </div>
+          <p id="update-status-msg" class="status-msg"></p>
+        </div>
+
+        <div class="card">
+          <h2>Portable Profile Backup &amp; Browser Importer</h2>
+          <p>Export or restore Homura backups, or bring bookmarks and passwords from Chrome, Edge, Brave, or Netscape HTML exports.</p>
+          <div class="actions-row">
+            <button type="button" id="export-backup-btn" class="flame-btn">Export Backup .json</button>
+            <button type="button" id="import-backup-btn" class="ghost-btn">Import Backup .json</button>
+            <button type="button" id="import-browser-auto-btn" class="ghost-btn">Import Chrome / Edge Bookmarks</button>
+            <button type="button" id="import-browser-bm-btn" class="ghost-btn">Import .html / Bookmarks File</button>
+            <button type="button" id="import-browser-csv-btn" class="ghost-btn">Import Logins .csv</button>
+            <input type="file" id="import-backup-file" accept=".json,application/json" hidden="hidden" />
+            <input type="file" id="import-browser-bm-file" accept=".html,.htm,.json" hidden="hidden" />
+            <input type="file" id="import-browser-csv-file" accept=".csv,text/csv" hidden="hidden" />
+          </div>
+          <p id="backup-status-msg" class="status-msg"></p>
+        </div>
+
+        <div class="card">
+          <h2>Search, Downloads, Default Browser &amp; uBlock Shield</h2>
+          <div class="field">
+            <span>System Default Browser: <strong id="default-browser-status">Checking…</strong></span>
+            <button type="button" id="make-default-browser-btn" class="ghost-btn">Set Homura as Default</button>
+          </div>
+          <label class="field">
+            <span>Default Search Engine (Syncs Start Page &amp; URL Bar)</span>
+            <select data-pref="updates.defaultSearch">
+              <optgroup label="Recommended &#x2014; Private &amp; Anti-Tracking">
+                <option value="Startpage">Startpage (Private Proxied Google Results &#x2014; Recommended)</option>
+                <option value="DuckDuckGo">DuckDuckGo (Zero Search Tracking)</option>
+                <option value="Brave Search">Brave Search (Independent Web Index)</option>
+                <option value="Qwant">Qwant (EU Privacy Search)</option>
+              </optgroup>
+              <optgroup label="Standard Search Providers">
+                <option value="Google Classic (No AI)">Google Classic (?udm=14 Clean Web Links)</option>
+                <option value="Google">Google (Protected by Anti-AI Shield)</option>
+                <option value="Bing">Bing (Protected by Anti-AI Shield)</option>
+              </optgroup>
+            </select>
+          </label>
+          <label class="toggle"><span>Always Ask Before Opening Unknown Download Types</span><input type="checkbox" data-pref="updates.downloadAskAlways" /></label>
+          <label class="toggle"><span>Skip Confirmation Dialog When Opening about:config</span><input type="checkbox" data-pref="updates.aboutConfigUnlocked" /></label>
+          <div class="field">
+            <span>Pre-bundled Ad &amp; Malware Shield: <strong id="settings-ublock-status">uBlock Origin (Checking&#x2026;)</strong></span>
+            <button type="button" id="settings-ublock-toggle-btn" class="ghost-btn">Disable uBlock</button>
+          </div>
+          <p class="status-msg" id="settings-ublock-note">Homura&#x27;s built-in Anti-AI Shield and URL Tracker Stripper operate independently.</p>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-internals">
+        <h1>Engine Internals &amp; Diagnostics</h1>
+        <p class="subtitle">Direct shortcuts to built-in Gecko inspection, memory profiler, policy, hardware, and network diagnostic pages.</p>
+
+        <div class="internals-toolbar">
+          <input id="internals-filter" type="text" class="search-filter-input" placeholder="Filter diagnostic routes (e.g. memory, config, policies, webrtc)…" />
+        </div>
+        <div id="internals-groups"></div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="chrome://homura/content/pages/settings/homura-settings.js"></script>
+</body>
+</html>

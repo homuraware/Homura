@@ -1,0 +1,30 @@
+! Title: Homura Anti-AI Companion Filters (for uBlock Origin)
+! Description: Network & procedural cosmetic rules complementing Homura's native AntiAIShield actor.
+! License: MIT
+
+! Google Search — AI Overview / SGE / AI Mode widgets & async SGE endpoints
+google.*##+js(set, google.sge, undefined)
+google.*##div.MjjYud:has(#m-x-content):remove()
+google.*##div.MjjYud:has([data-attrid="wa:/description"]):remove()
+google.*##div[data-mcpr]:remove()
+google.*##div[data-async-type="folsrch"]:remove()
+google.*###m-x-content:remove()
+google.*##div[data-attrid="wa:/description"]:remove()
+google.*##a[href*="udm=50"]:upward(1):remove()
+google.*##div[aria-label*="AI Overview" i]:remove()
+||google.*/async/folwr$xhr,domain=google.com|google.ca|google.co.uk
+
+! YouTube — "Ask" AI drawer & AI comment/topic summaries
+youtube.com##yt-button-view-model:has(button[aria-label*="Ask" i]):remove()
+youtube.com##ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ai-summary"]:remove()
+
+! Bing Copilot & Duck.ai & Amazon Rufus & Reddit Answers & Grok
+bing.com###b_sydConvCont:remove()
+bing.com##li#b-scopeListItem-conv:remove()
+duckduckgo.com##a[href*="duck.ai"]:remove()
+duckduckgo.com##section[data-testid="duckassist"]:remove()
+amazon.*###cr-product-insights-cards:remove()
+amazon.*###rufus-launcher:remove()
+reddit.com##a[href^="/answers"]:remove()
+x.com##a[href="/i/grok"]:remove()
+x.com##button[aria-label*="Grok" i]:remove()

@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "description": "Homura Anti-AI Shield ruleset: pre-paint CSS suppression + live DOM removal for web AI clutter",
+  "sites": {
+    "google_search": {
+      "category": "googleGeminiStrip",
+      "hostPatterns": ["(^|\\.)google\\.[a-z.]+$"],
+      "pathPrefixes": ["/search"],
+      "classicWebParam": {
+        "prefKey": "googleClassicWebUdm14",
+        "param": "udm",
+        "value": "14"
+      },
+      "hideSelectors": [
+        "#m-x-content",
+        "div.MjjYud:has(#m-x-content)",
+        "div.MjjYud:has([data-attrid='wa:/description'])",
+        "div.MjjYud:has(div[aria-label*='AI Overview' i])",
+        "div.MjjYud:has([data-st-u*='ai_overview'])",
+        "div.YNk70c:has(#m-x-content)",
+        "div.c2xzTb:has(#m-x-content)",
+        "div.YzCcne:has(#m-x-content, [data-mg-cp])",
+        "#rcnt div[data-mcpr]",
+        "#rcnt div[data-async-type='folsrch']",
+        "div[data-attrid='wa:/description']",
+        "div[jsname][data-mg-cp]",
+        "[data-st-u*='ai_overview']",
+        "a[href*='udm=50']",
+        "div[role='navigation'] a[href*='udm=50']",
+        "div[role='listitem']:has(a[href*='udm=50'])",
+        "div[aria-label*='AI Overview' i]",
+        "section[aria-label*='AI Overview' i]"
+      ],
+      "textHeadingDetectors": [
+        {
+          "containerSelector": "div#rcnt div[data-hveid], div#main > div, div.MjjYud",
+          "headingSelector": "h1, h2, h3, strong, [role='heading'], span",
+          "exactOrPrefixText": [
+            "AI Overview",
+            "Generative AI is experimental",
+            "AI Mode",
+            "Ask anything"
+          ],
+          "maxContainerHeightPx": 1600
+        }
+      ]
+    },
+    "youtube": {
+      "category": "socialAndVideoStrip",
+      "hostPatterns": ["(^|\\.)youtube\\.com$"],
+      "hideSelectors": [
+        "ytd-video-description-transcript-section-renderer[button-label*='Ask' i]",
+        "yt-button-view-model:has(button[aria-label*='Ask' i])",
+        "ytd-engagement-panel-section-list-renderer[target-id='engagement-panel-ai-summary']",
+        "#chat-topic-summary",
+        "ytd-comments-entry-point-header-renderer[is-ai-summary]"
+      ],
+      "textHeadingDetectors": [
+        {
+          "containerSelector": "ytd-reel-shelf-renderer, ytd-rich-section-renderer, ytd-expandable-metadata-renderer",
+          "headingSelector": "h2, h3, #title, span",
+          "exactOrPrefixText": [
+            "AI-generated summary",
+            "Topics in the comments"
+          ],
+          "maxContainerHeightPx": 600
+        }
+      ]
+    },
+    "bing_search": {
+      "category": "socialAndVideoStrip",
+      "hostPatterns": ["(^|\\.)bing\\.com$"],
+      "hideSelectors": [
+        "#b_sydConvCont",
+        ".b_sydtop",
+        "li#b-scopeListItem-conv",
+        "a[href*='chat?']",
+        ".cdx_widget"
+      ],
+      "textHeadingDetectors": []
+    },
+    "amazon": {
+      "category": "socialAndVideoStrip",
+      "hostPatterns": ["(^|\\.)amazon\\.[a-z.]+$"],
+      "hideSelectors": [
+        "#cr-product-insights-cards",
+        "[data-csa-c-slot-id='rufus']",
+        "#rufus-launcher",
+        "div[data-testid='review-insights-summary']"
+      ],
+      "textHeadingDetectors": [
+        {
+          "containerSelector": "div[data-hook='cr-insights-widget-aspects'], div.a-section",
+          "headingSelector": "h3, h4, span",
+          "exactOrPrefixText": [
+            "Customers say",
+            "Ask Rufus"
+          ],
+          "maxContainerHeightPx": 500
+        }
+      ]
+    },
+    "reddit": {
+      "category": "socialAndVideoStrip",
+      "hostPatterns": ["(^|\\.)reddit\\.com$"],
+      "hideSelectors": [
+        "shreddit-async-loader[bundlename*='answers' i]",
+        "a[href^='/answers']",
+        "[data-testid='reddit-answers-card']"
+      ],
+      "textHeadingDetectors": []
+    },
+    "x_twitter": {
+      "category": "socialAndVideoStrip",
+      "hostPatterns": ["(^|\\.)x\\.com$", "(^|\\.)twitter\\.com$"],
+      "hideSelectors": [
+        "a[href='/i/grok']",
+        "[data-testid='GrokDrawer']",
+        "button[aria-label*='Grok' i]"
+      ],
+      "textHeadingDetectors": []
+    },
+    "duckduckgo": {
+      "category": "socialAndVideoStrip",
+      "hostPatterns": ["(^|\\.)duckduckgo\\.com$"],
+      "hideSelectors": [
+        "[data-testid='ai-chat-entry']",
+        "a[href*='duck.ai']",
+        "section[data-testid='duckassist']"
+      ],
+      "textHeadingDetectors": []
+    }
+  }
+}

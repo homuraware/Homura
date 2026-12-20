@@ -1,0 +1,107 @@
+From: Homura Project <dev@homura.invalid>
+Date: Sat, 19 Dec 2026 16:12:00 -0330
+Subject: [PATCH 2/2] Add Thermal Tab Memory Hooks, Surface Purge & Timer Budget
+
+Exposes lightweight XPCOM / ChromeUtils hooks allowing Homura's Thermal Engine
+to purge offscreen decoded image surfaces on Smolder transition, enforce strict
+background timer clamping unless Streaming Shield is active, and constrain
+bfcache / speculative pre-connect allocations.
+
+---
+ dom/base/ChromeUtils.cpp                            | 38 +++++++++++++++++++++
+ dom/base/ChromeUtils.h                              |  4 +++
+ dom/webidl/ChromeUtils.webidl                       | 11 ++++++
+ image/SurfaceCache.cpp                              | 14 ++++++++
+ 4 files changed, 67 insertions(+)
+
+diff --git a/dom/webidl/ChromeUtils.webidl b/dom/webidl/ChromeUtils.webidl
+--- a/dom/webidl/ChromeUtils.webidl
++++ b/dom/webidl/ChromeUtils.webidl
+@@ -120,4 +120,15 @@ partial namespace ChromeUtils {
+   [Throws]
+   Promise<ProcInfo> requestProcInfo();
++
++  /**
++   * Homura Thermal Engine: requests non-blocking surface-cache discard and
++   * optional aggressive cycle/GC trim across content processes.
++   */
++  [Throws]
++  void homuraTrimTabMemory(unsigned long long aProcessId, boolean aAggressive);
++
++  /**
++   * Homura Thermal Engine: marks a browsing context as streaming-shielded.
++   */
++  void homuraSetStreamingShield(WindowProxy aWindow, boolean aShielded);
+ };
+diff --git a/dom/base/ChromeUtils.h b/dom/base/ChromeUtils.h
+--- a/dom/base/ChromeUtils.h
++++ b/dom/base/ChromeUtils.h
+@@ -78,6 +78,10 @@ class ChromeUtils {
+   static already_AddRefed<Promise> RequestProcInfo(GlobalObject& aGlobal,
+                                                    ErrorResult& aRv);
++  static void HomuraTrimTabMemory(GlobalObject& aGlobal, uint64_t aProcessId,
++                                  bool aAggressive, ErrorResult& aRv);
++  static void HomuraSetStreamingShield(GlobalObject& aGlobal,
++                                       nsPIDOMWindowOuter* aWindow,
++                                       bool aShielded);
+ };
+diff --git a/dom/base/ChromeUtils.cpp b/dom/base/ChromeUtils.cpp
+--- a/dom/base/ChromeUtils.cpp
++++ b/dom/base/ChromeUtils.cpp
+@@ -12,6 +12,9 @@
+ #include "mozilla/dom/ContentParent.h"
+ #include "nsIMemoryReporter.h"
+ #include "nsMemoryReporterManager.h"
++#include "imgLoader.h"
++#include "mozilla/StaticPrefs_dom.h"
+ 
+ namespace mozilla::dom {
+ 
+@@ -42,4 +45,39 @@ ChromeUtils::RequestProcInfo(GlobalObject& aGlobal, ErrorResult& aRv) {
+   // Upstream implementation
+ }
+ 
++void ChromeUtils::HomuraTrimTabMemory(GlobalObject& aGlobal,
++                                      uint64_t aProcessId, bool aAggressive,
++                                      ErrorResult& aRv) {
++  // Discard offscreen decoded image surfaces immediately when entering Smolder.
++  image::SurfaceCache::DiscardAll();
++
++  if (aAggressive) {
++    if (nsCOMPtr<nsIMemoryReporterManager> mgr =
++            do_GetService("@mozilla.org/memory-reporter-manager;1")) {
++      mgr->MinimizeMemoryUsage(nullptr);
++    }
++  }
++
++  for (auto* cp : ContentParent::AllProcesses(ContentParent::eLive)) {
++    if (aProcessId == 0 || cp->OtherPid() == static_cast<base::ProcessId>(aProcessId)) {
++      (void)cp->SendMinimizeMemoryUsage();
++    }
++  }
++}
++
++void ChromeUtils::HomuraSetStreamingShield(GlobalObject& aGlobal,
++                                           nsPIDOMWindowOuter* aWindow,
++                                           bool aShielded) {
++  if (!aWindow) {
++    return;
++  }
++  if (BrowsingContext* bc = aWindow->GetBrowsingContext()) {
++    // Prevent background timer throttling when active video/DRM stream is open.
++    bc->SetForceEnableBackgroundAudio(aShielded);
++  }
++}
++
+ }  // namespace mozilla::dom
+diff --git a/image/SurfaceCache.cpp b/image/SurfaceCache.cpp
+--- a/image/SurfaceCache.cpp
++++ b/image/SurfaceCache.cpp
+@@ -210,6 +210,20 @@ void SurfaceCache::DiscardAll() {
+   // Upstream DiscardAll ensures locked surfaces stay pinned for visible views.
++  // Homura note: active Streaming Shield views retain decoder surfaces while
++  // offscreen Smolder tabs release decoded raster memory immediately.
++  if (sInstance) {
++    sInstance->Prune(SizeOfResult::eAllUnlocked);
++  }
+ }

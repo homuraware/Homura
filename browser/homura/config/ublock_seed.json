@@ -1,0 +1,7 @@
+{
+  "extension_id": "uBlock0@raymondhill.net",
+  "version": "1.61.2",
+  "download_url": "https://github.com/gorhill/uBlock/releases/download/1.61.2/uBlock0_1.61.2.firefox.signed.xpi",
+  "sha256": "ee3a724a46ff32c17d1723077fecc6ede7fdab742154020b51fb6253ddcbba14",
+  "notes": "Verified official signed Firefox XPI from gorhill/uBlock releases (v1.61.2, 3,947,258 bytes)."
+}

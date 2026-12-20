@@ -1,0 +1,179 @@
+{
+  "policies": {
+    "DisableAppUpdate": true,
+    "BackgroundAppUpdate": false,
+    "ManualAppUpdateOnly": true,
+    "DisableDefaultBrowserAgent": true,
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisablePocket": true,
+    "DisableFirefoxAccounts": true,
+    "DisableFirefoxScreenshots": false,
+    "DisableFeedbackCommands": true,
+    "DisableSetDesktopBackground": true,
+    "DontCheckDefaultBrowser": true,
+    "NoDefaultBookmarks": true,
+    "SkipTermsOfUse": true,
+    "IPProtectionAvailable": false,
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "GenerativeAI": {
+      "Enabled": false,
+      "Chatbot": false,
+      "SmartWindow": false,
+      "LinkPreviews": false,
+      "TabGroups": false,
+      "Locked": true
+    },
+    "AIControls": {
+      "Default": {
+        "Value": "blocked",
+        "Locked": true
+      }
+    },
+    "NewTabPage": true,
+    "OfferToSaveLogins": true,
+    "PasswordManagerEnabled": true,
+    "PDFjs": {
+      "Enabled": true,
+      "EnablePermissions": false
+    },
+    "PictureInPicture": {
+      "Enabled": true
+    },
+    "PopupBlocking": {
+      "Default": true,
+      "Locked": false
+    },
+    "DNSOverHTTPS": {
+      "Enabled": true,
+      "ProviderURL": "https://dns.quad9.net/dns-query",
+      "Locked": false
+    },
+    "EnableTrackingProtection": {
+      "Value": true,
+      "Locked": false,
+      "Cryptomining": true,
+      "Fingerprinting": true,
+      "EmailTracking": true
+    },
+    "Cookies": {
+      "Behavior": "reject-tracker-and-partition-foreign",
+      "BehaviorPrivateBrowsing": "reject-tracker-and-partition-foreign"
+    },
+    "Permissions": {
+      "Camera": {
+        "BlockNewRequests": false
+      },
+      "Microphone": {
+        "BlockNewRequests": false
+      },
+      "Location": {
+        "BlockNewRequests": false
+      },
+      "Notifications": {
+        "BlockNewRequests": true
+      },
+      "Autoplay": {
+        "Default": "block-audio"
+      }
+    },
+    "FirefoxSuggest": {
+      "WebSuggestions": false,
+      "SponsoredSuggestions": false,
+      "ImproveSuggest": false,
+      "Locked": true
+    },
+    "SearchSuggestEnabled": false,
+    "SearchEngines": {
+      "Default": "Startpage",
+      "Remove": [
+        "eBay",
+        "Amazon.com"
+      ],
+      "Add": [
+        {
+          "Name": "Startpage",
+          "URLTemplate": "https://www.startpage.com/do/search?query={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.startpage.com/sp/cdn/favicons/favicon--default.ico",
+          "Alias": "@sp",
+          "Description": "Private search proxied without tracking"
+        },
+        {
+          "Name": "DuckDuckGo",
+          "URLTemplate": "https://duckduckgo.com/?q={searchTerms}",
+          "Method": "GET",
+          "Alias": "@ddg",
+          "Description": "Private independent search"
+        },
+        {
+          "Name": "Brave Search",
+          "URLTemplate": "https://search.brave.com/search?q={searchTerms}",
+          "Method": "GET",
+          "Alias": "@brv",
+          "Description": "Private independent web index"
+        },
+        {
+          "Name": "Qwant",
+          "URLTemplate": "https://www.qwant.com/?q={searchTerms}",
+          "Method": "GET",
+          "Alias": "@qw",
+          "Description": "European privacy search"
+        },
+        {
+          "Name": "Google Classic (No AI)",
+          "URLTemplate": "https://www.google.com/search?udm=14&q={searchTerms}",
+          "Method": "GET",
+          "Alias": "@gc",
+          "Description": "Clean web results via ?udm=14"
+        }
+      ]
+    },
+    "UserMessaging": {
+      "WhatsNew": false,
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "UrlbarInterventions": false,
+      "SkipOnboarding": true,
+      "MoreFromMozilla": false,
+      "FirefoxLabs": false,
+      "Locked": true
+    },
+    "ExtensionSettings": {
+      "uBlock0@raymondhill.net": {
+        "private_browsing": true,
+        "default_area": "navbar"
+      }
+    },
+    "3rdparty": {
+      "Extensions": {
+        "uBlock0@raymondhill.net": {
+          "userSettings": [
+            ["advancedUserEnabled", false],
+            ["autoUpdate", true],
+            ["cloudStorageEnabled", false],
+            ["collapseBlocked", true],
+            ["hyperlinkAuditingDisabled", true],
+            ["prefetchingDisabled", true],
+            ["webrtcIPAddressHidden", true]
+          ],
+          "selectedFilterLists": [
+            "user-filters",
+            "ublock-filters",
+            "ublock-badware",
+            "ublock-privacy",
+            "ublock-quick-fixes",
+            "ublock-unbreak",
+            "easylist",
+            "easyprivacy",
+            "urlhaus-1",
+            "plowe-0",
+            "ublock-annoyances",
+            "adguard-popup-overlays"
+          ]
+        }
+      }
+    }
+  }
+}

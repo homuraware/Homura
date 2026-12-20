@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Homura Legal, Privacy Policy &amp; Licenses</title>
+  <link id="page-favicon" rel="icon" href="chrome://branding/content/favicon.ico" />
+  <link rel="stylesheet" href="chrome://homura/content/styles/theme-tokens.css" />
+  <link rel="stylesheet" href="chrome://homura/content/pages/legal/homura-legal.css" />
+</head>
+<body>
+  <div class="hl-shell">
+    <aside class="hl-sidebar">
+      <div class="hl-brand">
+        <img data-homura-icon="icon64.png" src="chrome://branding/content/icon64.png" alt="Homura" />
+        <div>
+          <strong>Homura</strong>
+          <span>Legal &amp; Compliance</span>
+        </div>
+      </div>
+
+      <nav class="hl-nav" aria-label="Legal sections">
+        <button type="button" class="hl-tab active" data-hl-tab="privacy">Privacy Policy</button>
+        <button type="button" class="hl-tab" data-hl-tab="endpoints">Network Endpoints</button>
+        <button type="button" class="hl-tab" data-hl-tab="terms">Terms of Use</button>
+        <button type="button" class="hl-tab" data-hl-tab="licenses">Licenses &amp; Credits</button>
+        <button type="button" class="hl-tab" data-hl-tab="security">Beta Security &amp; Hash</button>
+      </nav>
+
+      <div class="hl-side-actions">
+        <button type="button" class="hl-ghost-btn" data-hl-route="about:settings">Open Privacy Settings</button>
+        <button type="button" class="hl-ghost-btn" data-hl-route="about:policies">Inspect Active Policies</button>
+        <button type="button" class="hl-primary-btn" data-hl-route="about:newtab">Back to Start Page</button>
+      </div>
+    </aside>
+
+    <main class="hl-main">
+      <header class="hl-hero-card">
+        <div class="hl-pill-row">
+          <span class="hl-badge">MPL-2.0 &amp; GPLv3 Disclosed</span>
+          <span class="hl-badge tone-green">0 Telemetry Servers</span>
+          <span class="hl-badge tone-amber" id="hl-version-badge">Homura 0.9.0-beta.1</span>
+        </div>
+        <h1>Privacy, Terms &amp; Open-Source Notices</h1>
+        <p>
+          Because Homura replaces upstream data-collection prompts with our own local interface, every privacy rule, outbound network endpoint, multi-jurisdiction Terms of Use clause, and open-source license is presented transparently right here inside the browser.
+        </p>
+      </header>
+
+      <!-- Tab 1: Privacy Policy -->
+      <section class="hl-panel active" id="hl-panel-privacy">
+        <div class="hl-card">
+          <h2>Zero First-Party Telemetry or Tracking</h2>
+          <ul class="hl-list">
+            <li><strong>No Developer Collection:</strong> Homura sends zero analytics, crash reports, A/B experiments, AI prompts, account sync payloads, or usage metrics to Homura developers.</li>
+            <li><strong>Zero-History Default:</strong> Persistent URL browsing history (<code>places.history.enabled</code>) stays <strong>off by default</strong>. Recently closed tabs stay solely in volatile memory (<code>Ctrl+Shift+T</code>) unless you explicitly opt in to saving history.</li>
+            <li><strong>Local Portable Folder Only:</strong> Bookmarks, passwords (if enabled), settings, Theme Forge presets, and site exceptions stay strictly inside your portable <code>data/profile/</code> folder.</li>
+          </ul>
+        </div>
+
+        <div class="hl-card">
+          <h2>Global Privacy Standing (GDPR / CCPA / PIPEDA / LGPD)</h2>
+          <div class="hl-two-col">
+            <div class="hl-subbox">
+              <h3>EU &amp; UK GDPR</h3>
+              <p>Zero personal data is collected by developer servers. Optional feeds (Weather, News RSS, Geo Detect, Time Travel) activate strictly under user opt-in consent (Art. 6(1)(a)) or direct user action (Art. 6(1)(b)).</p>
+            </div>
+            <div class="hl-subbox">
+              <h3>CCPA / CPRA, PIPEDA &amp; LGPD</h3>
+              <p>Homura does not sell or share personal information or cross-context behavioral profiles. You can export JSON backups or wipe site data and profiles locally at any time.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Live Network Endpoints & Consent -->
+      <section class="hl-panel" id="hl-panel-endpoints">
+        <div class="hl-card">
+          <div class="hl-row-between">
+            <div>
+              <h2>Live Outbound Feed Controls</h2>
+              <p class="hl-muted">Control optional Start Page network features directly below. Every background briefing fetch uses <code>credentials: omit</code> so zero cookies are transmitted.</p>
+            </div>
+            <label class="hl-toggle">
+              <input type="checkbox" id="hl-toggle-local-feed" />
+              <span>Local Weather &amp; News Feeds</span>
+            </label>
+          </div>
+          <p class="hl-status-note" id="hl-consent-status">Checking current consent &amp; feed status…</p>
+        </div>
+
+        <div class="hl-card">
+          <h2>Complete Third-Party Network Inventory</h2>
+          <div class="hl-table-wrap">
+            <table class="hl-table">
+              <thead>
+                <tr>
+                  <th>Feature</th>
+                  <th>Endpoint</th>
+                  <th>When It Runs</th>
+                  <th>Data Sent / Off Switch</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Encrypted DNS</td>
+                  <td><code>dns.quad9.net/dns-query</code></td>
+                  <td>On domain lookup (DoH mode 2)</td>
+                  <td>Queried hostnames + IP; change or disable in Settings → Privacy</td>
+                </tr>
+                <tr>
+                  <td>Weather &amp; City Geocoding</td>
+                  <td><code>open-meteo.com</code></td>
+                  <td>After first-run opt-in while Weather &amp; News is enabled</td>
+                  <td>City/Region name or rounded coordinates + IP; turn off above</td>
+                </tr>
+                <tr>
+                  <td>Local News RSS &amp; Images</td>
+                  <td><code>bing.com/news/search</code> &amp; article <code>og:image</code> URLs</td>
+                  <td>After first-run opt-in (10m local cache)</td>
+                  <td>City/topic query + IP; disable Local Feed or set Refresh to Manual Only</td>
+                </tr>
+                <tr>
+                  <td>Click Location Detect</td>
+                  <td><code>get.geojs.io</code></td>
+                  <td>Only when clicking <strong>Detect</strong></td>
+                  <td>IP address; never contacted automatically</td>
+                </tr>
+                <tr>
+                  <td>Time Travel Archive</td>
+                  <td><code>archive.org</code> / <code>web.archive.org</code></td>
+                  <td>Only when <strong>Time Travel</strong> toggle is switched ON</td>
+                  <td>Visited URL + requested timestamp + IP; leave Time Travel OFF</td>
+                </tr>
+                <tr>
+                  <td>On-Demand Update Check</td>
+                  <td><code>api.github.com</code></td>
+                  <td>Only when manually clicking <strong>Check for Updates</strong></td>
+                  <td>Release API query + IP; select <em>Offline</em> policy to block checks</td>
+                </tr>
+                <tr>
+                  <td>Search &amp; uBlock Lists</td>
+                  <td>Chosen engine + filter hosts</td>
+                  <td>When submitting searches or updating adblock filter lists</td>
+                  <td>Search terms or filter fetch headers; configurable in Settings / uBlock</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: Multi-Jurisdiction Terms of Use -->
+      <section class="hl-panel" id="hl-panel-terms">
+        <div class="hl-card">
+          <h2>Terms of Use (Worldwide Baseline)</h2>
+          <ul class="hl-list">
+            <li><strong>Open-Source Scope:</strong> Original Homura UI and runtime modifications are licensed under <strong>MPL-2.0</strong>. Bundled external extensions remain licensed under their own terms (including <strong>GPLv3</strong> for uBlock Origin).</li>
+            <li><strong>Lawful Client-Side Filtering:</strong> Anti-AI Shield, Auto Dark Mode, URL tracking stripping, and content blockers modify rendering strictly on your local device. Homura does not host third-party pages or supply DRM/paywall circumvention tools.</li>
+            <li><strong>Independent Services:</strong> Search providers, DNS resolvers, news RSS feeds, weather APIs, and the Internet Archive Wayback Machine are third parties outside Homura's control.</li>
+            <li><strong>AS-IS Warranty &amp; Liability Limit:</strong> <em>To the maximum extent permitted by applicable law</em>, Homura is provided "AS IS" and "AS AVAILABLE" without implied warranties or liability for indirect/consequential damages. Nothing in these Terms limits non-waivable statutory consumer rights in the EU, UK, Canada, Australia, Brazil, or your local jurisdiction.</li>
+            <li><strong>Independent Trademarks:</strong> Homura is an independent browser project unaffiliated with upstream engine licensors, search providers, or Internet Archive.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Tab 4: Licenses & Credits -->
+      <section class="hl-panel" id="hl-panel-licenses">
+        <div class="hl-card">
+          <h2>Open-Source Licenses &amp; Upstream Attributions</h2>
+          <div class="hl-two-col">
+            <div class="hl-subbox">
+              <h3>Browser Platform &amp; Homura UI (MPL-2.0)</h3>
+              <p>Licensed under Mozilla Public License Version 2.0. Complete corresponding source code and modification patches are published alongside portable releases (MPL-2.0 §3.1–3.2). Stage-1 dev packs are strictly for pre-compile testing.</p>
+              <button type="button" class="hl-ghost-btn hl-mt" data-hl-route="about:license">Open Engine License (about:license)</button>
+            </div>
+            <div class="hl-subbox">
+              <h3>uBlock Origin External Package (GPLv3)</h3>
+              <p>Bundled unmodified as an external signed <code>.xpi</code> package (<code>uBlock0@raymondhill.net</code>, GPL-3.0-or-later, Raymond Hill &amp; contributors) and verified via SHA-256 checksum during packaging.</p>
+              <button type="button" class="hl-ghost-btn hl-mt" data-hl-route="about:addons">Inspect Extension in about:addons</button>
+            </div>
+          </div>
+          <div class="hl-subbox hl-mt">
+            <h3>Archival &amp; Data Sources</h3>
+            <p>Historical website captures use the Internet Archive Wayback Machine strictly upon user opt-in; forecasts use Open-Meteo; encrypted DNS defaults to Quad9.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 5: Beta Security & Publisher Verification -->
+      <section class="hl-panel" id="hl-panel-security">
+        <div class="hl-card">
+          <h2>Beta Security Architecture &amp; Supply Chain</h2>
+          <ul class="hl-list">
+            <li><strong>Manual Update Cadence:</strong> Background updaters (<code>updater.exe</code>, <code>maintenanceservice.exe</code>, <code>pingsender.exe</code>, <code>crashreporter.exe</code>) are stripped. Review security releases manually via <strong>Settings → Updates &amp; Backup → Check for Updates Now</strong>.</li>
+            <li><strong>uBlock Origin SHA-256 Pin:</strong> Portable packaging verifies the bundled external <code>.xpi</code> against SHA-256 <code>ee3a724a46ff32c17d1723077fecc6ede7fdab742154020b51fb6253ddcbba14</code>.</li>
+            <li><strong>Transport Encryption:</strong> All network connections use standard open-source NSS TLS/HTTPS implementations without proprietary export-restricted ciphers.</li>
+            <li><strong>Publisher &amp; Verification:</strong> Maintained by <strong>HomuraWare</strong> at <code>https://github.com/HomuraWare/homura</code> (MPL-2.0). Automated Path-3 release builds verify <code>homura.exe</code> branding isolation, telemetry removal, SHA-256 verification, and zero leftover upstream vendor binaries via <code>audit_portable_release.mjs</code>. Unbranded Path-3 beta builds without proprietary VMP agreements do not include licensed Widevine CDM keys.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="chrome://homura/content/pages/legal/homura-legal.js"></script>
+</body>
+</html>

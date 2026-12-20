@@ -1,0 +1,792 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Homura</title>
+  <link id="page-favicon" rel="icon" href="chrome://branding/content/favicon.ico" />
+  <link rel="stylesheet" href="chrome://homura/content/styles/theme-tokens.css" />
+  <link rel="stylesheet" href="chrome://homura/content/pages/newtab/nightfall-hearth.css" />
+</head>
+<body data-backdrop="starry-ember">
+  <!-- Atmospheric Dusk & Flame Horizon Backdrop -->
+  <div id="backdrop-layer" class="backdrop-layer" aria-hidden="true">
+    <svg xmlns="http://www.w3.org/2000/svg" class="backdrop-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="skyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" class="bg-stop-top" />
+          <stop offset="55%" class="bg-stop-mid" />
+          <stop offset="100%" class="bg-stop-bot" />
+        </linearGradient>
+        <linearGradient id="waveEmber" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="var(--homura-flame-crimson)" stop-opacity="0.38" />
+          <stop offset="50%" stop-color="var(--homura-flame-primary)" stop-opacity="0.46" />
+          <stop offset="100%" stop-color="var(--homura-flame-secondary)" stop-opacity="0.34" />
+        </linearGradient>
+        <linearGradient id="waveDeep" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#1d1430" stop-opacity="0.72" />
+          <stop offset="100%" stop-color="#0d0a14" stop-opacity="0.94" />
+        </linearGradient>
+        <radialGradient id="horizonGlow" cx="72%" cy="86%" r="55%">
+          <stop offset="0%" stop-color="var(--homura-flame-primary)" stop-opacity="0.32" />
+          <stop offset="48%" stop-color="var(--homura-flame-crimson)" stop-opacity="0.16" />
+          <stop offset="100%" stop-color="transparent" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+
+      <rect width="1440" height="900" fill="url(#skyGrad)" />
+      <rect width="1440" height="900" fill="url(#horizonGlow)" />
+
+      <!-- Starlight specks -->
+      <g class="backdrop-stars" fill="#f3f1f6">
+        <circle cx="140" cy="110" r="1.2" opacity="0.45" />
+        <circle cx="290" cy="72" r="1" opacity="0.35" />
+        <circle cx="430" cy="165" r="1.4" opacity="0.3" />
+        <circle cx="620" cy="94" r="1.1" opacity="0.42" />
+        <circle cx="810" cy="148" r="1.3" opacity="0.28" />
+        <circle cx="980" cy="82" r="1.2" opacity="0.48" />
+        <circle cx="1160" cy="130" r="1" opacity="0.36" />
+        <circle cx="1310" cy="92" r="1.5" opacity="0.3" />
+        <circle cx="210" cy="240" r="1" opacity="0.22" />
+        <circle cx="520" cy="220" r="1.2" opacity="0.25" />
+        <circle cx="1090" cy="215" r="1.1" opacity="0.26" />
+      </g>
+
+      <!-- Subtle dusk crescent -->
+      <path class="backdrop-crescent" d="M128 118a32 32 0 1 0 38 42 26 26 0 1 1-38-42z" fill="#e59a4b" opacity="0.16" />
+
+      <!-- Flowing twilight & flame ribbon curves -->
+      <path d="M0,515 C280,435 540,605 860,510 C1120,432 1280,490 1440,455 L1440,900 L0,900 Z" fill="url(#waveEmber)" opacity="0.42" />
+      <path d="M0,565 C340,490 640,645 990,545 C1200,485 1340,545 1440,520 L1440,900 L0,900 Z" fill="url(#waveDeep)" />
+      <path d="M0,655 C380,610 720,730 1100,645 C1260,610 1370,645 1440,625 L1440,900 L0,900 Z" fill="#0d0b12" opacity="0.88" />
+    </svg>
+  </div>
+  <canvas id="ember-canvas" aria-hidden="true"></canvas>
+
+  <!-- Top-Right Floating Location Weather Widget -->
+  <aside id="weather-card" class="weather-card" aria-label="Local weather">
+    <div class="weather-top">
+      <button type="button" id="weather-loc-btn" class="weather-city-btn" title="Change location">
+        <span id="weather-city">St. John's</span>
+      </button>
+      <button type="button" id="weather-menu-btn" class="weather-dots-btn" title="Location &amp; news preferences" aria-label="Location preferences">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+      </button>
+    </div>
+    <div class="weather-main">
+      <span id="weather-icon" class="weather-icon" aria-hidden="true"></span>
+      <div class="weather-temps">
+        <strong id="weather-temp">—</strong>
+        <span id="weather-range" class="weather-range">Loading…</span>
+      </div>
+    </div>
+
+    <div id="weather-popover" class="floating-popover hidden">
+      <h4>Location &amp; News Region</h4>
+      <p class="popover-note">Weather stays locked to your city while news can widen to province/state or country. Zero cookies.</p>
+      <div class="popover-stack">
+        <input id="weather-city-input" type="text" placeholder="City (e.g. Mount Pearl)" />
+        <input id="weather-region-input" type="text" placeholder="Province / State (auto-detected if blank)" />
+      </div>
+      <div class="popover-actions">
+        <button type="button" id="weather-apply-btn" class="primary-sm-btn">Set Location</button>
+        <button type="button" id="weather-pin-region-btn" class="ghost-sm-btn">Pin Place</button>
+        <button type="button" id="weather-detect-btn" class="ghost-sm-btn">Detect</button>
+        <button type="button" id="weather-unit-btn" class="ghost-sm-btn">&#176;C / &#176;F</button>
+      </div>
+      <div id="weather-saved-regions" class="saved-regions-row"></div>
+    </div>
+  </aside>
+
+  <!-- Main Centered Start Page -->
+  <main class="start-shell">
+    <header class="hero-brand">
+      <img id="crest-logo-img" src="chrome://branding/content/icon128.png" alt="Homura" />
+      <span class="hero-wordmark">Homura</span>
+    </header>
+
+    <section class="search-section">
+      <form id="startpage-form" class="search-bar" autocomplete="off">
+        <button type="button" class="search-engine" id="search-engine-badge" title="Switch search engine">Startpage</button>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Search privately with Startpage or enter address"
+          autofocus="autofocus"
+        />
+        <button type="submit" class="search-submit" aria-label="Search">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M21 21l-4.3-4.3" />
+          </svg>
+        </button>
+      </form>
+      <div id="search-engine-menu" class="floating-popover search-engine-menu hidden"></div>
+    </section>
+
+    <section class="favorites-section">
+      <div id="sigils-grid" class="favorites-grid"></div>
+    </section>
+
+    <section id="news-section" class="news-section">
+      <div class="news-header">
+        <div class="news-title-group">
+          <h2 id="news-heading">Popular Today</h2>
+          <span id="news-location-tag" class="news-location-tag">Regional Feed</span>
+        </div>
+        <div class="news-controls">
+          <div id="news-scope-bar" class="news-scope-bar" role="tablist" aria-label="News coverage scope">
+            <button type="button" class="scope-chip" data-news-scope="city">City</button>
+            <button type="button" class="scope-chip" data-news-scope="province">Province / State</button>
+            <button type="button" class="scope-chip active" data-news-scope="blend">Blended</button>
+            <button type="button" class="scope-chip" data-news-scope="national">National</button>
+          </div>
+          <button type="button" id="news-customize-btn" class="scope-feeds-btn" title="Choose News Sources, Interests, Location &amp; Layout">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7" /><path d="M4 10V3" /><path d="M12 21v-9" /><path d="M12 8V3" /><path d="M20 21v-5" /><path d="M20 12V3" /><path d="M1 14h6" /><path d="M9 8h6" /><path d="M17 16h6" /></svg>
+            <span>News Settings</span>
+          </button>
+          <button type="button" id="news-refresh-btn" class="icon-mini-btn" title="Refresh local news">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" /></svg>
+          </button>
+        </div>
+      </div>
+      <div id="news-interests-strip" class="news-interests-strip" aria-label="Filter news by interest"></div>
+      <form id="news-inline-interest-form" class="news-inline-interest-form hidden">
+        <input id="news-inline-interest-input" type="text" maxlength="32" placeholder="Add topic or interest (e.g. Formula 1, Linux, Anime)…" />
+        <button type="submit" class="primary-sm-btn">Add Interest</button>
+        <button type="button" id="news-inline-interest-cancel" class="ghost-sm-btn">Cancel</button>
+      </form>
+      <div id="news-active-filters" class="news-active-filters hidden"></div>
+      <div id="news-grid" class="news-grid"></div>
+      <div id="news-load-more-wrap" class="news-load-more-wrap hidden">
+        <button type="button" id="news-load-more-btn" class="load-more-btn">Load More News</button>
+        <label class="pop-toggle load-more-auto-toggle">
+          <span>Auto-Load on Scroll</span>
+          <input type="checkbox" id="news-autoload-toggle" />
+        </label>
+      </div>
+    </section>
+  </main>
+
+  <!-- Subtle Bottom Utility Dock + Customize Button -->
+  <footer class="bottom-bar">
+    <div class="status-pill">
+      <div class="status-summary">
+        <span><strong id="hearth-total-ram">—</strong> RAM</span>
+        <span class="sep">·</span>
+        <span><strong id="hearth-ember-count">1</strong> active</span>
+        <span class="sep">·</span>
+        <span><strong id="hearth-smolder-count">0</strong> throttled</span>
+        <span class="sep">·</span>
+        <span><strong id="hearth-ash-count">0</strong> sleeping</span>
+        <span class="sep">·</span>
+        <span><strong id="hearth-blocked-count">0</strong> blocked</span>
+      </div>
+      <div class="status-actions">
+        <button type="button" id="open-burner-btn" class="capsule-btn" title="Open Burner Tab">Burner</button>
+        <button type="button" id="extinguish-btn" class="capsule-btn accent" title="Sleep idle tabs to free memory">Free RAM</button>
+      </div>
+    </div>
+
+    <div class="customize-wrap">
+      <button type="button" id="customize-btn" class="customize-btn" title="Customize Start Page" aria-label="Customize Start Page">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+      </button>
+      <div id="customize-popover" class="floating-popover customize-popover hidden">
+        <h4>Start Page Style</h4>
+        <div class="backdrop-choices">
+          <button type="button" class="choice-chip" data-backdrop-choice="starry-ember">Starry Ember</button>
+          <button type="button" class="choice-chip" data-backdrop-choice="solar-flame">Solar Flame</button>
+          <button type="button" class="choice-chip" data-backdrop-choice="minimal">Obsidian</button>
+        </div>
+        <label class="pop-toggle">
+          <span>Show Local News &amp; Weather</span>
+          <input type="checkbox" id="toggle-local-feed" checked="checked" />
+        </label>
+        <div class="popover-links">
+          <button type="button" id="customize-news-settings-btn" class="ghost-sm-btn">News Settings</button>
+          <button type="button" class="ghost-sm-btn" data-route="about:addons#themeforge">Theme Forge</button>
+          <button type="button" class="ghost-sm-btn" data-route="about:settings">Settings</button>
+          <button type="button" class="ghost-sm-btn" data-route="about:welcome">Overview</button>
+          <button type="button" id="replay-tour-btn" class="ghost-sm-btn">Welcome Tour</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Add Bookmark Dialog -->
+  <dialog id="sigil-dialog" class="clean-dialog">
+    <form id="sigil-form" method="dialog">
+      <h3>Add Shortcut</h3>
+      <label>Name
+        <input id="sigil-title" type="text" required="required" placeholder="e.g. Jellyfin" />
+      </label>
+      <label>URL
+        <input id="sigil-url" type="url" required="required" placeholder="https://example.com" />
+      </label>
+      <div class="dialog-actions">
+        <button type="button" id="sigil-cancel" class="subtle-btn">Cancel</button>
+        <button type="submit" class="primary-btn">Add</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- News Feeds, Scope, Custom RSS & Mute Filters Dialog -->
+  <dialog id="news-config-dialog" class="clean-dialog news-config-dialog">
+    <form id="news-config-form" method="dialog">
+      <div class="nc-head">
+        <h3>News Settings, Sources &amp; Interests</h3>
+        <button type="button" id="nc-close-btn" class="subtle-btn">Close</button>
+      </div>
+
+      <div class="nc-grid">
+        <div class="nc-section">
+          <h4>Location &amp; Geographic Scope</h4>
+          <div class="nc-two-col">
+            <label>City (Weather + Local)
+              <input id="nc-city-input" type="text" placeholder="e.g. Mount Pearl" />
+            </label>
+            <label>Province / State
+              <input id="nc-region-input" type="text" placeholder="e.g. Newfoundland &amp; Labrador" />
+            </label>
+          </div>
+          <div class="nc-two-col">
+            <label>Country
+              <input id="nc-country-input" type="text" placeholder="e.g. CA or Canada" />
+            </label>
+            <label>Default Scope
+              <select id="nc-scope-select">
+                <option value="blend">Blended (City + Province/State)</option>
+                <option value="city">City Only</option>
+                <option value="province">Province / State Wide</option>
+                <option value="national">National</option>
+              </select>
+            </label>
+          </div>
+          <div class="nc-inline-actions">
+            <button type="button" id="nc-detect-btn" class="ghost-sm-btn">Detect Location</button>
+            <button type="button" id="nc-pin-region-btn" class="ghost-sm-btn">+ Pin Current Place</button>
+          </div>
+          <div id="nc-saved-regions" class="nc-chip-list"></div>
+        </div>
+
+        <div class="nc-section">
+          <h4>Topics, Interests &amp; Custom RSS Feeds</h4>
+          <div class="nc-two-col">
+            <label>Topic Focus
+              <select id="nc-topic-select">
+                <option value="local">Local Focus</option>
+                <option value="top">Top Headlines</option>
+                <option value="tech">Technology</option>
+                <option value="science">Science</option>
+                <option value="gaming">Gaming</option>
+                <option value="business">Business</option>
+                <option value="sports">Sports</option>
+                <option value="world">World</option>
+              </select>
+            </label>
+            <label>Keyword Modifier
+              <input id="nc-custom-topic" type="text" placeholder="e.g. Aviation" />
+            </label>
+          </div>
+          <div class="nc-subhead">Your Interests (click presets or add custom)</div>
+          <div id="nc-interest-presets" class="nc-preset-row"></div>
+          <div class="nc-add-row">
+            <input id="nc-interest-input" type="text" placeholder="Add interest (e.g. Anime, Space, Cooking)" />
+            <button type="button" id="nc-interest-add-btn" class="ghost-sm-btn">Add Interest</button>
+          </div>
+          <div id="nc-interests-list" class="nc-chip-list"></div>
+          <div class="nc-subhead">Choose News Sources (1-Click Follow)</div>
+          <div id="nc-curated-sources" class="nc-preset-row"></div>
+          <div class="nc-two-col nc-source-mode-row">
+            <label>Feed Mix
+              <select id="nc-source-mode">
+                <option value="blended">Blended (Location + Interests + Sources)</option>
+                <option value="sources_only">Followed Sources Only</option>
+              </select>
+            </label>
+          </div>
+          <div class="nc-subhead">Add Any News Site, Outlet Name, or RSS Feed</div>
+          <div class="nc-add-row nc-rss-row">
+            <input id="nc-rss-url" type="text" placeholder="e.g. arstechnica.com, BBC, or https://.../feed.xml" />
+            <input id="nc-rss-label" type="text" placeholder="Label (optional)" />
+            <button type="button" id="nc-rss-add-btn" class="primary-sm-btn">Add Source</button>
+          </div>
+          <p id="nc-source-status" class="nc-source-status"></p>
+          <div id="nc-rss-list" class="nc-chip-list"></div>
+        </div>
+
+        <div class="nc-section">
+          <h4>Mute Outlets &amp; Keywords</h4>
+          <div class="nc-add-row">
+            <input id="nc-mute-input" type="text" placeholder="Outlet or keyword (e.g. gossip, paywallsite.com)" />
+            <button type="button" id="nc-mute-src-btn" class="ghost-sm-btn">Mute Outlet</button>
+            <button type="button" id="nc-mute-kw-btn" class="ghost-sm-btn">Block Word</button>
+          </div>
+          <div id="nc-muted-list" class="nc-chip-list"></div>
+        </div>
+
+        <div class="nc-section">
+          <h4>Layout &amp; Reader Privacy</h4>
+          <div class="nc-two-col">
+            <label>Card Layout
+              <select id="nc-layout-select">
+                <option value="magazine">Magazine Grid (7-9 Cards)</option>
+                <option value="compact">Compact Headline List (10-12)</option>
+                <option value="weather_only">Weather Only (Hide News)</option>
+              </select>
+            </label>
+            <label>Feed Refresh
+              <select id="nc-refresh-select">
+                <option value="auto">Automatic (10m Cache)</option>
+                <option value="manual">Manual Only (Click Refresh)</option>
+              </select>
+            </label>
+          </div>
+          <label class="pop-toggle">
+            <span>Show Article Thumbnails (Disable for Text-Only Privacy)</span>
+            <input type="checkbox" id="nc-thumbs-toggle" checked="checked" />
+          </label>
+          <label class="pop-toggle">
+            <span>Open News Articles in Self-Wiping Burner Tabs</span>
+            <input type="checkbox" id="nc-burner-toggle" />
+          </label>
+          <label class="pop-toggle">
+            <span>Auto-Load More News While Scrolling Down</span>
+            <input type="checkbox" id="nc-autoload-toggle" />
+          </label>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="submit" id="nc-save-btn" class="primary-btn">Apply &amp; Refresh Feed</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- First-Boot Welcome, Feature Tour & Settings Setup Modal -->
+  <div id="welcome-modal" class="welcome-scrim hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+    <div class="welcome-sheet">
+      <div class="welcome-stage">
+        <div class="welcome-stage-glow welcome-glow-a" aria-hidden="true"></div>
+        <div class="welcome-stage-glow welcome-glow-b" aria-hidden="true"></div>
+
+        <!-- Animated floating geometric accents -->
+        <span class="confetti-shape confetti-pill" aria-hidden="true"></span>
+        <span class="confetti-shape confetti-dot" aria-hidden="true"></span>
+        <svg class="confetti-shape confetti-arc" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M18 14 C 42 12, 50 42, 22 50" fill="none" stroke="#a855f7" stroke-width="11" stroke-linecap="round" />
+        </svg>
+
+        <!-- Sweeping curved diagonal wave divider -->
+        <svg class="welcome-divider-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 560" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="welcome-wave-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#f43f5e" />
+              <stop offset="52%" stop-color="#ea582a" />
+              <stop offset="100%" stop-color="#db2777" />
+            </linearGradient>
+          </defs>
+          <path d="M 148 0 C 98 118, 22 252, 8 418 C 2 486, 22 536, 48 560 L 180 560 L 180 0 Z" fill="url(#welcome-wave-grad)" />
+          <path d="M 158 0 C 118 124, 52 256, 44 416 C 40 486, 60 538, 86 560 L 180 560 L 180 0 Z" fill="#16151d" />
+        </svg>
+
+        <div class="welcome-stage-inner">
+          <div class="stage-step-tag" id="stage-step-tag">Homura Portable</div>
+          <h3 class="stage-display" id="stage-display">Pure Speed.<br />Zero Tracking.</h3>
+          <svg class="stage-squiggle" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 26" aria-hidden="true">
+            <defs>
+              <linearGradient id="welcome-squiggle-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#9333ea" />
+                <stop offset="50%" stop-color="#e11d48" />
+                <stop offset="100%" stop-color="#ea582a" />
+              </linearGradient>
+            </defs>
+            <path d="M4 16 C 28 8, 56 22, 86 14 S 134 10, 146 18 S 164 6, 174 17 S 190 9, 206 14" fill="none" stroke="url(#welcome-squiggle-grad)" stroke-width="3.2" stroke-linecap="round" />
+          </svg>
+
+          <div id="welcome-stage-cards" class="stage-cards-wrap">
+            <div class="stage-card active" data-stage-slide="0">
+              <div class="stage-stat-row">
+                <span class="stage-pill tone-flame">0 Telemetry Pings</span>
+                <span class="stage-pill tone-ink">History Off</span>
+                <span class="stage-pill tone-gold">Manual Updates</span>
+              </div>
+              <p class="stage-caption">All cloud experiments, diagnostic beacons, crash telemetry, and background update daemons are stripped before launch.</p>
+            </div>
+
+            <div class="stage-card" data-stage-slide="1">
+              <div class="stage-mini-tabs">
+                <span class="mini-tab hot"><i class="mini-dot"></i>Stream 192M</span>
+                <span class="mini-tab warm"><i class="mini-dot"></i>Work 0M</span>
+                <span class="mini-tab ash"><i class="mini-dot"></i>Media 0M</span>
+              </div>
+              <p class="stage-caption">Live tab RAM badges, instant Extinguish, and Sleep-Backed Workspaces keep background tabs asleep at 0 MB while Ctrl+Shift+T restores closed tabs in memory.</p>
+            </div>
+
+            <div class="stage-card" data-stage-slide="2">
+              <div class="stage-serp-preview">
+                <div class="serp-ai-removed">Gemini Overview Hidden Cleanly (0px gap)</div>
+                <div class="serp-clean-hit" id="stage-ublock-pill">uBlock Origin: Active (Ads &amp; Popups Blocked)</div>
+                <div class="serp-history-state" id="stage-history-pill">Calls Prompt Cleanly · History: Off</div>
+              </div>
+              <p class="stage-caption">Removes Gemini AI boxes, arms uBlock Origin filters, lets Camera/Mic/Location prompt normally for calls, and keeps history off unless opted in.</p>
+            </div>
+
+            <div class="stage-card" data-stage-slide="3">
+              <div class="stage-theme-preview">
+                <div class="theme-preview-bar"><span>example.com</span><strong id="stage-tt-pill">2012-06-15</strong></div>
+                <div class="theme-preview-body">Hides web.archive.org prefixes in the top bar, strips Wayback banners, and loads closest snapshots seamlessly.</div>
+              </div>
+              <p class="stage-caption">Click the Time Travel clock icon in the top bar anytime to turn Time Travel on or off and pick any era or timestamp down to the minute.</p>
+            </div>
+
+            <div class="stage-card" data-stage-slide="4">
+              <div class="stage-stat-row">
+                <span class="stage-pill tone-flame">Reader Ctrl+Alt+R</span>
+                <span class="stage-pill tone-ink">Split Ctrl+Alt+S</span>
+                <span class="stage-pill tone-gold">Shot Ctrl+Shift+S</span>
+                <span class="stage-pill tone-violet">300% Audio</span>
+              </div>
+              <p class="stage-caption">Read distraction-free, pair two tabs side-by-side without new windows, snap PNGs to Downloads, or boost quiet streams in Site Shield.</p>
+            </div>
+
+            <div class="stage-card" data-stage-slide="5">
+              <div class="stage-stat-row">
+                <span class="stage-pill tone-flame">Chrome/Edge Import</span>
+                <span class="stage-pill tone-ink">+ Add Folder</span>
+                <span class="stage-pill tone-violet">Scorch &amp; Burners</span>
+              </div>
+              <p class="stage-caption">Bring bookmarks cleanly on Day 1, launch private Scorch Mode windows (Ctrl+Shift+P), or isolate risky logins inside self-wiping Burner tabs.</p>
+            </div>
+
+            <div class="stage-card" data-stage-slide="6">
+              <div class="stage-theme-preview" id="stage-theme-preview">
+                <div class="theme-preview-bar"><span>Auto Dark Engine</span><strong id="stage-dark-pill">Smart</strong></div>
+                <div class="theme-preview-body">Adaptive dark mode + instant custom chrome themes in Theme Forge</div>
+              </div>
+              <p class="stage-caption">Smart Auto Dark Mode skips sites that are already dark, keeping contrast razor-sharp across both live websites and old archives.</p>
+            </div>
+
+            <div class="stage-card" data-stage-slide="7">
+              <div class="stage-stat-row">
+                <span class="stage-pill tone-gold" id="stage-city-pill">Local Weather</span>
+                <span class="stage-pill tone-ink" id="stage-search-pill">Startpage</span>
+                <span class="stage-pill tone-flame">Ctrl+K Palette</span>
+              </div>
+              <p class="stage-caption">Press Ctrl+K anytime to jump tabs, toggle Time Travel, split panes, capture screenshots, or open Engine Internals.</p>
+            </div>
+          </div>
+
+          <div class="stage-spotlight-hint" id="stage-spotlight-hint">
+            <span class="hint-beacon"></span>
+            <span id="stage-spotlight-text">Check top bar: highlighted button shows Homura core info</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="welcome-panel">
+        <div class="welcome-top-row">
+          <div id="welcome-step-dots" class="step-dots" role="tablist" aria-label="Tour steps">
+            <button type="button" class="step-dot active" data-step-jump="0" title="Zero Tracking"></button>
+            <button type="button" class="step-dot" data-step-jump="1" title="RAM &amp; Workspaces"></button>
+            <button type="button" class="step-dot" data-step-jump="2" title="uBlock &amp; Anti-AI"></button>
+            <button type="button" class="step-dot" data-step-jump="3" title="Time Travel (Wayback)"></button>
+            <button type="button" class="step-dot" data-step-jump="4" title="Reader, Split &amp; Capture"></button>
+            <button type="button" class="step-dot" data-step-jump="5" title="Bookmarks, Import &amp; Burner"></button>
+            <button type="button" class="step-dot" data-step-jump="6" title="Dark Mode &amp; Themes"></button>
+            <button type="button" class="step-dot" data-step-jump="7" title="News, Search &amp; Default"></button>
+          </div>
+          <span class="welcome-step-counter" id="welcome-step-counter">1 / 8</span>
+        </div>
+
+        <div class="welcome-crest-wrap">
+          <span class="welcome-crest-halo" aria-hidden="true"></span>
+          <img class="welcome-crest" src="chrome://branding/content/icon128.png" alt="Homura" />
+        </div>
+
+        <div class="welcome-panel-head">
+          <h2 id="welcome-title">Welcome to Homura</h2>
+          <p class="welcome-panel-sub" id="welcome-panel-sub">Set up your lightweight, private portable browser in seconds.</p>
+        </div>
+
+        <div class="welcome-body">
+          <section class="tour-slide active" data-slide="0">
+            <div class="pledge-list">
+              <div class="pledge-item">
+                <span class="pledge-icon" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="M9 12l2 2 4-4" /></svg>
+                </span>
+                <div>
+                  <strong>Zero Telemetry &amp; Zero Tracking</strong>
+                  <span>No diagnostic pings, no sponsored tiles, no AI telemetry.</span>
+                </div>
+              </div>
+              <div class="pledge-item">
+                <span class="pledge-icon" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                </span>
+                <div>
+                  <strong>On-Demand Portable Updates</strong>
+                  <span>Updates only run when you ask.</span>
+                </div>
+              </div>
+            </div>
+            <div class="welcome-setup-box">
+              <div class="setup-row">
+                <label for="tour-update-mode">Update Policy</label>
+                <select id="tour-update-mode">
+                  <option value="manual">Manual Only (Recommended)</option>
+                  <option value="notify_on_check">Release Notes Only</option>
+                  <option value="offline">Completely Offline</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <section class="tour-slide" data-slide="1">
+            <div class="welcome-setup-box">
+              <label class="pop-toggle">
+                <span>Live Per-Tab RAM Badges (0M .. 999M)</span>
+                <input type="checkbox" id="tour-ram-badge" checked="checked" />
+              </label>
+              <label class="pop-toggle">
+                <span>Streaming Shield (Keep Video/Audio Tabs Awake)</span>
+                <input type="checkbox" id="tour-streaming-shield" checked="checked" />
+              </label>
+              <label class="pop-toggle">
+                <span>Restore Non-Burner Tabs on Startup (Keeps History Off)</span>
+                <input type="checkbox" id="tour-restore-session" />
+              </label>
+              <div class="setup-row">
+                <label for="tour-sleep-profile">Idle Tab Thermal Sleep</label>
+                <select id="tour-sleep-profile">
+                  <option value="balanced">Balanced (2m Smolder / 10m Ash)</option>
+                  <option value="aggressive">Max RAM Saver (1m / 4m)</option>
+                  <option value="relaxed">Relaxed (5m / 20m)</option>
+                  <option value="off">Never Auto-Sleep</option>
+                </select>
+              </div>
+            </div>
+            <p class="tour-tip">Use the <strong>Workspace</strong> pill (General, Work, Media, Research) to sleep whole tab groups at <strong>0 MB</strong>, and <strong>Ctrl+Shift+T</strong> for RAM-only undo.</p>
+          </section>
+
+          <section class="tour-slide" data-slide="2">
+            <div class="welcome-setup-box ublock-tour-box">
+              <div class="ublock-tour-head">
+                <div>
+                  <strong>Pre-Bundled uBlock Origin Shield</strong>
+                  <span id="tour-ublock-status" class="ublock-tour-meta">Blocks ads, popup overlays, &amp; URLhaus malware (even in private tabs)</span>
+                </div>
+                <button type="button" id="tour-ublock-toggle-btn" class="ghost-sm-btn">Disable uBlock</button>
+              </div>
+              <p id="tour-ublock-note" class="ublock-tour-note">Recommended on. Mic, Camera &amp; Location prompt normally on calls while Notifications stay blocked.</p>
+            </div>
+            <div class="welcome-setup-box">
+              <label class="pop-toggle">
+                <span>Anti-AI Shield (Strip Google Gemini &amp; Overviews)</span>
+                <input type="checkbox" id="tour-anti-ai" checked="checked" />
+              </label>
+              <label class="pop-toggle">
+                <span>Strip Tracking Query Params (utm_*, fbclid, si)</span>
+                <input type="checkbox" id="tour-strip-params" checked="checked" />
+              </label>
+              <label class="pop-toggle">
+                <span>Block Google One-Tap &amp; Site Notifications</span>
+                <input type="checkbox" id="tour-clean-prompts" checked="checked" />
+              </label>
+              <label class="pop-toggle">
+                <span>Save Browsing History (Optional &#x2014; Off by Default)</span>
+                <input type="checkbox" id="tour-history-enabled" />
+              </label>
+            </div>
+          </section>
+
+          <section class="tour-slide" data-slide="3">
+            <div class="pledge-list">
+              <div class="pledge-item">
+                <span class="pledge-icon" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 15" /></svg>
+                </span>
+                <div>
+                  <strong>Homura Time Travel (Wayback Archive Mode)</strong>
+                  <span>Open the top-right &#x2630; Menu, turn on Time Travel, and pick any date &amp; time. Sites load historical snapshots with clean normal URLs in the top bar.</span>
+                </div>
+              </div>
+            </div>
+            <div class="welcome-setup-box">
+              <label class="pop-toggle">
+                <span>Turn On Time Travel Right Away (Toggle Anytime in &#x2630; Menu)</span>
+                <input type="checkbox" id="tour-tt-enabled" />
+              </label>
+              <div class="setup-row">
+                <label for="tour-tt-date">Default Target Date &amp; Time</label>
+                <div class="setup-input-group">
+                  <input type="date" id="tour-tt-date" min="1996-05-01" value="2012-06-15" />
+                  <input type="time" id="tour-tt-time" value="12:00" />
+                </div>
+              </div>
+              <label class="pop-toggle">
+                <span>Hide web.archive.org URL Prefixes &amp; Wayback Top Banner</span>
+                <input type="checkbox" id="tour-tt-clean" checked="checked" />
+              </label>
+            </div>
+          </section>
+
+          <section class="tour-slide" data-slide="4">
+            <div class="pledge-list">
+              <div class="pledge-item">
+                <span class="pledge-icon" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><line x1="12" y1="4" x2="12" y2="20" /></svg>
+                </span>
+                <div>
+                  <strong>Reader Mode (Ctrl+Alt+R) &amp; Split Tabs (Ctrl+Alt+S)</strong>
+                  <span>Strip page clutter to slash article RAM, or view two tabs side-by-side inside one window.</span>
+                </div>
+              </div>
+              <div class="pledge-item">
+                <span class="pledge-icon" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                </span>
+                <div>
+                  <strong>PNG Captures (Ctrl+Shift+S), Downloads &amp; 300% Audio Boost</strong>
+                  <span>Snap screenshots straight to Downloads + clipboard, and tweak Mic/Cam call permissions or Volume Boost in Site Shield.</span>
+                </div>
+              </div>
+            </div>
+            <div class="welcome-setup-box">
+              <label class="pop-toggle">
+                <span>Auto-Clear Completed Downloads List on Exit (Files Keep Saving)</span>
+                <input type="checkbox" id="tour-clear-dl" checked="checked" />
+              </label>
+            </div>
+          </section>
+
+          <section class="tour-slide" data-slide="5">
+            <div class="pledge-list">
+              <div class="pledge-item">
+                <span class="pledge-icon" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>
+                </span>
+                <div>
+                  <strong>Bring Your Bookmarks + Burner Tabs</strong>
+                  <span>Import from Chrome/Edge/Brave/HTML on Day 1, save open tabs into folders, or open self-wiping Burner tabs.</span>
+                </div>
+              </div>
+            </div>
+            <div class="welcome-setup-box">
+              <div class="setup-row">
+                <span>Migrate Bookmarks</span>
+                <div class="setup-input-group">
+                  <button type="button" id="tour-import-auto-btn" class="ghost-sm-btn">Import Chrome / Edge</button>
+                  <button type="button" id="tour-import-file-btn" class="ghost-sm-btn">Import .html File</button>
+                  <input type="file" id="tour-import-file" accept=".html,.htm,.json" hidden="hidden" />
+                </div>
+              </div>
+              <p id="tour-import-status" class="ublock-tour-note">Zero-pressure import: reads local Chrome/Edge Favorites only when clicked.</p>
+              <label class="pop-toggle">
+                <span>Show Bookmarks Bar Below URL Bar</span>
+                <input type="checkbox" id="tour-bookmarks-bar" />
+              </label>
+            </div>
+          </section>
+
+          <section class="tour-slide" data-slide="6">
+            <div class="welcome-setup-box">
+              <div class="setup-row">
+                <label for="tour-dark-mode">Smart Auto Dark Mode</label>
+                <select id="tour-dark-mode">
+                  <option value="smart">Smart Auto (Skip Dark Sites)</option>
+                  <option value="force">Force All Websites Dark</option>
+                  <option value="off">Off</option>
+                </select>
+              </div>
+              <label class="pop-toggle">
+                <span>Dark Filter for Built-in PDF Viewer</span>
+                <input type="checkbox" id="tour-dark-pdf" checked="checked" />
+              </label>
+              <div class="setup-row">
+                <span>Theme Forge</span>
+                <div id="tour-theme-presets" class="tour-preset-row"></div>
+              </div>
+              <div class="setup-row">
+                <span>Sky Backdrop</span>
+                <div class="backdrop-choices">
+                  <button type="button" class="choice-chip" data-welcome-backdrop="starry-ember">Starry</button>
+                  <button type="button" class="choice-chip" data-welcome-backdrop="solar-flame">Solar</button>
+                  <button type="button" class="choice-chip" data-welcome-backdrop="minimal">Obsidian</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="tour-slide" data-slide="7">
+            <div class="welcome-setup-box">
+              <label class="pop-toggle">
+                <span>Local Weather &amp; Headlines (Open-Meteo + RSS when enabled)</span>
+                <input type="checkbox" id="welcome-feed-toggle" checked="checked" />
+              </label>
+              <div class="setup-row">
+                <label for="welcome-city-input">City &amp; Unit</label>
+                <div class="setup-input-group">
+                  <input id="welcome-city-input" type="text" placeholder="e.g. St. John's" />
+                  <button type="button" id="welcome-detect-btn" class="ghost-sm-btn">Detect</button>
+                  <select id="welcome-unit-select">
+                    <option value="C">&#176;C</option>
+                    <option value="F">&#176;F</option>
+                  </select>
+                </div>
+              </div>
+              <div class="setup-row">
+                <label for="welcome-region-input">Province / State</label>
+                <div class="setup-input-group">
+                  <input id="welcome-region-input" type="text" placeholder="Auto or Province / State" />
+                  <select id="welcome-scope-select">
+                    <option value="blend">City + Province</option>
+                    <option value="city">City Only</option>
+                    <option value="province">Province Wide</option>
+                    <option value="national">National</option>
+                  </select>
+                </div>
+              </div>
+              <div class="tour-search-box">
+                <div class="tour-search-label">Default Search Engine <span class="search-promo-badge">Anti-Tracking Recommended</span></div>
+                <div id="tour-search-picker" class="tour-search-picker"></div>
+              </div>
+              <div class="setup-row">
+                <label for="tour-homepage-mode">Homepage</label>
+                <div class="setup-input-group">
+                  <select id="tour-homepage-mode">
+                    <option value="homura">Homura Start Page</option>
+                    <option value="blank">Blank Page</option>
+                    <option value="custom">Custom URL</option>
+                  </select>
+                  <input id="tour-homepage-url" type="text" placeholder="https://..." hidden="hidden" />
+                </div>
+              </div>
+              <div class="setup-row">
+                <span id="tour-default-browser-status">Default Browser</span>
+                <button type="button" id="tour-make-default-btn" class="ghost-sm-btn">Set Homura as Default</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="welcome-foot">
+          <button type="button" id="welcome-next-btn" class="tour-cta-btn">Continue Setup</button>
+          <button type="button" id="welcome-finish-btn" class="tour-cta-btn hidden">Start Browsing</button>
+          <div class="welcome-sub-nav">
+            <button type="button" id="welcome-back-btn" class="tour-link-btn" disabled="disabled">Back</button>
+            <button type="button" id="welcome-skip-btn" class="tour-link-btn">Not now</button>
+            <button type="button" id="welcome-dont-show-btn" class="tour-link-btn">Don&#x27;t show again</button>
+            <button type="button" id="tour-legal-btn" class="tour-link-btn">Privacy &amp; Terms</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="chrome://homura/content/pages/newtab/nightfall-hearth.js"></script>
+</body>
+</html>

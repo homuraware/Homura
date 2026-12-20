@@ -1,0 +1,20 @@
+# Build outputs, object directories, and staged binaries
+dist/
+obj-*/
+tmp-*/
+_firefox-*/
+Homura-Portable-*.zip
+Homura-Portable-*.sha256
+
+# Local runtime profile & logs
+data/
+*.log
+
+# Package caches
+node_modules/
+__pycache__/
+*.py[cod]
+
+# OS / Editor clutter
+Thumbs.db
+.DS_Store

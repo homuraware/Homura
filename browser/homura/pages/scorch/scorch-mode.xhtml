@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Homura Scorch Mode</title>
+  <link id="page-favicon" rel="icon" href="chrome://branding/content/favicon.ico" />
+  <link rel="stylesheet" href="chrome://homura/content/styles/theme-tokens.css" />
+  <link rel="stylesheet" href="chrome://homura/content/pages/scorch/scorch-mode.css" />
+</head>
+<body>
+  <div class="sm-bg" aria-hidden="true">
+    <div class="sm-orb sm-orb-a"></div>
+    <div class="sm-orb sm-orb-b"></div>
+    <div class="sm-grid"></div>
+  </div>
+
+  <main class="sm-shell">
+    <section class="sm-card" aria-labelledby="sm-title">
+      <div class="sm-top-pills">
+        <span class="sm-badge sm-badge-scorch">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 2c2 3.2 5 5.4 5 9.2A5 5 0 1 1 7 11.2c0-2.1 1-3.9 2.3-5.3.2 1.6 1 2.7 2.2 3.2C11.1 6.7 11.6 4.4 12 2z" />
+          </svg>
+          <span>Scorch Mode</span>
+        </span>
+        <span class="sm-pill" id="sm-ublock-pill">uBlock Origin Shield</span>
+        <span class="sm-pill" id="sm-anti-ai-pill">Anti-AI Active</span>
+        <span class="sm-pill">Zero History</span>
+      </div>
+
+      <header class="sm-hero">
+        <div class="sm-emblem">
+          <img data-homura-icon="icon64.png" src="chrome://branding/content/icon64.png" alt="Homura" />
+        </div>
+        <div>
+          <h1 id="sm-title">Nothing Leaves Ash Behind.</h1>
+          <p class="sm-lead">
+            You are browsing in <strong>Scorch Mode</strong>. Cookies, site storage, caches, search inputs, and session tabs inside Scorch windows are incinerated the instant your last Scorch window closes.
+          </p>
+        </div>
+      </header>
+
+      <form class="sm-search-form" id="sm-search-form" autocomplete="off">
+        <span class="sm-search-engine-tag" id="sm-engine-tag">Startpage</span>
+        <input
+          type="search"
+          id="sm-search-input"
+          class="sm-search-input"
+          placeholder="Search privately in Scorch Mode or enter URL…"
+          autofocus="autofocus"
+          autocomplete="off"
+        />
+        <button type="submit" class="sm-search-submit">Search</button>
+      </form>
+
+      <div class="sm-info-grid">
+        <article class="sm-info-box">
+          <h2>What Scorch Mode Burns</h2>
+          <ul>
+            <li>Temporary site cookies, localStorage, and cached web assets</li>
+            <li>Visited page session records inside this isolated window</li>
+            <li>Form entries, clipboard prompts, and isolated login sessions</li>
+          </ul>
+        </article>
+
+        <article class="sm-info-box">
+          <h2>Scorch vs. Burner Tabs</h2>
+          <ul>
+            <li><strong>Scorch Mode (Ctrl+Shift+P):</strong> Full isolated private window backed by ephemeral session state.</li>
+            <li><strong>Burner Tabs (Ctrl+Alt+B):</strong> Ephemeral container tab right inside your normal window.</li>
+            <li><strong>Downloads &amp; Bookmarks:</strong> Files you explicitly save remain on disk unless removed.</li>
+          </ul>
+        </article>
+      </div>
+
+      <footer class="sm-actions">
+        <button type="button" class="sm-btn sm-btn-secondary" id="sm-open-settings-btn">Privacy Settings</button>
+        <button type="button" class="sm-btn sm-btn-secondary" id="sm-open-legal-btn">Privacy Notice</button>
+        <button type="button" class="sm-btn sm-btn-ghost" id="sm-new-burner-btn">Shortcut: Ctrl+Shift+P</button>
+      </footer>
+    </section>
+  </main>
+
+  <script type="module" src="chrome://homura/content/pages/scorch/scorch-mode.js"></script>
+</body>
+</html>

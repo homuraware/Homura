@@ -1,0 +1,409 @@
+import { HomuraBridge } from "../shared/homura-ui-bridge.js";
+import { THEME_PRESETS, themeToCssVars } from "../../shared/theme-core.mjs";
+import { ENGINE_INTERNALS_GROUPS } from "../../shared/internals-core.mjs";
+import { ERA_PRESETS } from "../../shared/time-travel-core.mjs";
+import {
+  DEFAULT_PINNED_TOOLBAR_BUTTONS,
+  parsePinnedToolbarButtons,
+  TOOLBAR_BUTTON_DEFS,
+  toggleToolbarButtonPin,
+} from "../../shared/toolbar-core.mjs";
+
+let settings = HomuraBridge.loadSettings();
+
+function applyTheme() {
+  HomuraBridge.initLiveThemeSync(THEME_PRESETS["dark-flames-night"], themeToCssVars);
+}
+
+function getNested(obj, dottedPath) {
+  return dottedPath.split(".").reduce((acc, part) => acc?.[part], obj);
+}
+
+function setNested(obj, dottedPath, value) {
+  const parts = dottedPath.split(".");
+  let cursor = obj;
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (!cursor[parts[i]] || typeof cursor[parts[i]] !== "object") {
+      cursor[parts[i]] = {};
+    }
+    cursor = cursor[parts[i]];
+  }
+  cursor[parts[parts.length - 1]] = value;
+}
+
+function syncUI() {
+  document.querySelectorAll("[data-pref]").forEach((el) => {
+    const val = getNested(settings, el.dataset.pref);
+    if (el.type === "checkbox") {
+      el.checked = Boolean(val);
+    } else {
+      el.value = val ?? "";
+    }
+  });
+  const verEl = document.getElementById("current-version-label");
+  if (verEl) verEl.textContent = settings.updates.currentVersion;
+  const checkedEl = document.getElementById("last-checked-label");
+  if (checkedEl) checkedEl.textContent = settings.updates.lastChecked;
+
+  const updateBtn = document.getElementById("manual-update-btn");
+  if (updateBtn) {
+    updateBtn.disabled = settings.updates.mode === "offline";
+  }
+
+  const hpRow = document.getElementById("settings-homepage-url-row");
+  if (hpRow) {
+    hpRow.style.display = settings.appearance?.homepageMode === "custom" ? "" : "none";
+  }
+
+  renderToolbarPins();
+  renderTimeTravelEras();
+}
+
+function renderTimeTravelEras() {
+  const host = document.getElementById("settings-tt-eras");
+  if (!host) return;
+  const curDate = settings.timeTravel?.targetDate || "";
+  host.replaceChildren();
+  for (const preset of ERA_PRESETS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "era-chip" + (preset.date === curDate ? " active" : "");
+    btn.textContent = preset.label;
+    btn.title = `${preset.date} ${preset.time}`;
+    btn.addEventListener("click", () => {
+      setNested(settings, "timeTravel.targetDate", preset.date);
+      setNested(settings, "timeTravel.targetTime", preset.time);
+      HomuraBridge.saveSettings(settings);
+      syncUI();
+    });
+    host.appendChild(btn);
+  }
+}
+
+function renderToolbarPins() {
+  const grid = document.getElementById("settings-toolbar-grid");
+  if (!grid) return;
+  const pinned = new Set(parsePinnedToolbarButtons(settings.appearance?.toolbarButtons));
+  grid.replaceChildren();
+
+  for (const def of TOOLBAR_BUTTON_DEFS) {
+    const label = document.createElement("label");
+    label.className = "toolbar-pin-item";
+
+    const meta = document.createElement("div");
+    meta.className = "toolbar-pin-meta";
+    const strong = document.createElement("strong");
+    strong.textContent = def.label;
+    const small = document.createElement("small");
+    small.textContent = def.desc;
+    meta.append(strong, small);
+
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    chk.dataset.toolbarPin = def.id;
+    chk.checked = pinned.has(def.id);
+    chk.addEventListener("change", () => {
+      const next = toggleToolbarButtonPin(settings.appearance?.toolbarButtons, def.id, chk.checked);
+      setNested(settings, "appearance.toolbarButtons", next);
+      HomuraBridge.saveSettings(settings);
+    });
+
+    label.append(meta, chk);
+    grid.appendChild(label);
+  }
+}
+
+async function refreshSiteExceptions() {
+  const el = document.getElementById("site-exceptions-summary");
+  if (!el) return;
+  const ex = await HomuraBridge.getSiteExceptionsAsync();
+  const aiCount = ex.antiAi?.length || 0;
+  const dmCount = ex.darkMode?.length || 0;
+  if (aiCount === 0 && dmCount === 0) {
+    el.textContent = "No sites paused — Anti-AI Shield and Auto Dark Mode apply across all websites.";
+    return;
+  }
+  const parts = [];
+  if (aiCount > 0) parts.push(`Anti-AI paused on: ${ex.antiAi.join(", ")}`);
+  if (dmCount > 0) parts.push(`Auto Dark paused on: ${ex.darkMode.join(", ")}`);
+  el.textContent = parts.join(" · ");
+}
+
+function renderInternalsDirectory(filterQuery = "") {
+  const root = document.getElementById("internals-groups");
+  if (!root) return;
+  const q = filterQuery.trim().toLowerCase();
+  root.replaceChildren();
+
+  for (const grp of ENGINE_INTERNALS_GROUPS) {
+    const matched = grp.items.filter(
+      (item) =>
+        !q ||
+        item.url.toLowerCase().includes(q) ||
+        item.title.toLowerCase().includes(q) ||
+        item.desc.toLowerCase().includes(q)
+    );
+    if (matched.length === 0) continue;
+
+    const card = document.createElement("div");
+    card.className = "card";
+    const h2 = document.createElement("h2");
+    h2.textContent = grp.group;
+    card.appendChild(h2);
+
+    for (const item of matched) {
+      const row = document.createElement("div");
+      row.className = "internals-row";
+
+      const meta = document.createElement("div");
+      meta.className = "internals-meta";
+      const title = document.createElement("strong");
+      title.textContent = item.title;
+      const code = document.createElement("span");
+      code.className = "route-code";
+      code.textContent = item.url;
+      title.appendChild(code);
+
+      const desc = document.createElement("p");
+      desc.textContent = item.desc;
+      meta.append(title, desc);
+
+      const openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = "ghost-btn";
+      openBtn.textContent = "Open";
+      openBtn.addEventListener("click", () => HomuraBridge.openInternalTab(item.url));
+
+      row.append(meta, openBtn);
+      card.appendChild(row);
+    }
+
+    root.appendChild(card);
+  }
+}
+
+function activateSettingsTab(tabId) {
+  const targetBtn = document.querySelector(`.nav-btn[data-tab="${tabId}"]`);
+  const targetPanel = document.getElementById(`panel-${tabId}`);
+  if (!targetBtn || !targetPanel) return false;
+  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+  document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+  targetBtn.classList.add("active");
+  targetPanel.classList.add("active");
+  return true;
+}
+
+function bindEvents() {
+  document.querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => activateSettingsTab(btn.dataset.tab));
+  });
+
+  const initialHash = window.location.hash.replace(/^#/, "").trim().toLowerCase();
+  if (initialHash) {
+    activateSettingsTab(initialHash);
+  }
+
+  document.querySelectorAll("[data-pref]").forEach((el) => {
+    el.addEventListener("change", () => {
+      const value =
+        el.type === "checkbox"
+          ? el.checked
+          : el.type === "number"
+            ? Number(el.value)
+            : el.value;
+      setNested(settings, el.dataset.pref, value);
+      HomuraBridge.saveSettings(settings);
+      syncUI();
+    });
+  });
+
+  document.getElementById("launch-forge-btn")?.addEventListener("click", () => {
+    HomuraBridge.openInternalTab("about:addons#themeforge");
+  });
+
+  document.getElementById("open-legal-hub-btn")?.addEventListener("click", () => {
+    HomuraBridge.openInternalTab("about:legal");
+  });
+
+  document.getElementById("open-passwords-btn")?.addEventListener("click", () => {
+    HomuraBridge.openInternalTab("about:logins");
+  });
+
+  document.getElementById("reset-toolbar-pins-btn")?.addEventListener("click", () => {
+    setNested(settings, "appearance.toolbarButtons", [...DEFAULT_PINNED_TOOLBAR_BUTTONS]);
+    HomuraBridge.saveSettings(settings);
+    syncUI();
+  });
+
+  document.getElementById("replay-welcome-btn")?.addEventListener("click", async () => {
+    await HomuraBridge.saveStartConfigAsync({ welcomeCompleted: false });
+    HomuraBridge.openInternalTab("about:newtab");
+  });
+
+  document.getElementById("manual-update-btn")?.addEventListener("click", async () => {
+    if (settings.updates.mode === "offline") return;
+    const statusEl = document.getElementById("update-status-msg");
+    statusEl.textContent = "Checking release manifest on-demand…";
+    const res = await HomuraBridge.checkUpdatesNow();
+    const stamp = new Date().toLocaleString();
+    settings.updates.lastChecked = `${stamp} (${res.status})`;
+    HomuraBridge.saveSettings(settings);
+    syncUI();
+    statusEl.textContent = res.message;
+  });
+
+  document.getElementById("reset-exceptions-btn")?.addEventListener("click", async () => {
+    await HomuraBridge.resetSiteExceptionsAsync();
+    await refreshSiteExceptions();
+    const msg = document.getElementById("privacy-action-msg");
+    if (msg) msg.textContent = "Cleared per-site Anti-AI and Auto Dark exceptions.";
+  });
+
+  document.getElementById("clear-site-data-btn")?.addEventListener("click", async () => {
+    const ok = await HomuraBridge.clearAllSiteDataAsync();
+    const msg = document.getElementById("privacy-action-msg");
+    if (msg) msg.textContent = ok ? "Cleared all cookies, cache, and site storage." : "Could not clear site storage.";
+  });
+
+  document.getElementById("export-backup-btn")?.addEventListener("click", async () => {
+    const bundle = await HomuraBridge.exportBackupAsync();
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `homura-backup-${new Date().toISOString().slice(0, 10)}.homura-backup.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    const msg = document.getElementById("backup-status-msg");
+    if (msg) msg.textContent = "Exported portable Homura backup file cleanly.";
+  });
+
+  const fileInput = document.getElementById("import-backup-file");
+  document.getElementById("import-backup-btn")?.addEventListener("click", () => fileInput?.click());
+  fileInput?.addEventListener("change", async () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    const msg = document.getElementById("backup-status-msg");
+    try {
+      const parsed = JSON.parse(await file.text());
+      await HomuraBridge.importBackupAsync(parsed);
+      settings = await HomuraBridge.loadSettingsAsync();
+      syncUI();
+      await refreshSiteExceptions();
+      if (msg) msg.textContent = "Restored backup bookmarks, theme, and preferences.";
+    } catch {
+      if (msg) msg.textContent = "Invalid backup JSON file.";
+    }
+  });
+
+  document.getElementById("import-browser-auto-btn")?.addEventListener("click", async () => {
+    const msg = document.getElementById("backup-status-msg");
+    if (msg) msg.textContent = "Scanning local Chrome / Edge / Brave bookmarks…";
+    const res = await HomuraBridge.importBrowserDataAsync({ kind: "autodetect" });
+    if (msg) {
+      msg.textContent = res.importedCount > 0
+        ? `Imported ${res.importedCount} bookmarks (${res.sourcesDetected?.join(", ") || "detected"}).`
+        : res.totalFound > 0
+          ? "All detected Chrome/Edge bookmarks are already in Homura."
+          : "No Chrome/Edge/Brave profile found — use Import .html / Bookmarks File.";
+    }
+  });
+
+  const bmFile = document.getElementById("import-browser-bm-file");
+  document.getElementById("import-browser-bm-btn")?.addEventListener("click", () => bmFile?.click());
+  bmFile?.addEventListener("change", async () => {
+    const file = bmFile.files?.[0];
+    if (!file) return;
+    const msg = document.getElementById("backup-status-msg");
+    const res = await HomuraBridge.importBrowserDataAsync({ kind: "bookmarks_file", content: await file.text() });
+    if (msg) msg.textContent = `Imported ${res.importedCount || 0} of ${res.totalFound || 0} bookmarks from ${file.name}.`;
+  });
+
+  const csvFile = document.getElementById("import-browser-csv-file");
+  document.getElementById("import-browser-csv-btn")?.addEventListener("click", () => csvFile?.click());
+  csvFile?.addEventListener("change", async () => {
+    const file = csvFile.files?.[0];
+    if (!file) return;
+    const msg = document.getElementById("backup-status-msg");
+    const res = await HomuraBridge.importBrowserDataAsync({ kind: "logins_csv", content: await file.text() });
+    if (msg) msg.textContent = `Imported ${res.importedCount || 0} of ${res.totalFound || 0} saved logins into vault.`;
+  });
+
+  document.getElementById("make-default-browser-btn")?.addEventListener("click", async () => {
+    const res = await HomuraBridge.setDefaultBrowserAsync();
+    renderDefaultBrowserState(res);
+  });
+
+  document.getElementById("internals-filter")?.addEventListener("input", (ev) => {
+    renderInternalsDirectory(ev.target.value);
+  });
+
+  document.getElementById("settings-ublock-toggle-btn")?.addEventListener("click", async () => {
+    const btn = document.getElementById("settings-ublock-toggle-btn");
+    const wantEnabled = btn?.dataset.enabled !== "true";
+    if (btn) btn.disabled = true;
+    const state = await HomuraBridge.setUblockEnabledAsync(wantEnabled);
+    renderUblockState(state);
+  });
+}
+
+function renderUblockState(state) {
+  const statusEl = document.getElementById("settings-ublock-status");
+  const btn = document.getElementById("settings-ublock-toggle-btn");
+  const noteEl = document.getElementById("settings-ublock-note");
+  if (!statusEl || !btn) return;
+  if (!state?.installed) {
+    statusEl.textContent = "uBlock Origin (Not staged in this dev build)";
+    btn.textContent = "Unavailable";
+    btn.disabled = true;
+    return;
+  }
+  const enabled = Boolean(state.enabled);
+  const ver = state.version ? ` v${state.version}` : "";
+  btn.disabled = false;
+  btn.dataset.enabled = enabled ? "true" : "false";
+  statusEl.textContent = enabled
+    ? `uBlock Origin${ver} — Enabled (Ads, Popups & URLhaus Active)`
+    : `uBlock Origin${ver} — Disabled`;
+  btn.textContent = enabled ? "Disable uBlock" : "Enable uBlock";
+  if (noteEl) {
+    noteEl.textContent = enabled
+      ? "Works alongside Homura Anti-AI Shield & URL Tracker Stripper (toggle off anytime)."
+      : "uBlock Origin is currently off. Homura Anti-AI Shield & URL Tracker Stripper remain active separately.";
+  }
+}
+
+HomuraBridge.subscribeUpdates((msg) => {
+  if (msg.type === "theme-updated" || msg.type === "homura-theme-updated") {
+    HomuraBridge.applyThemeVarsToDocument(msg.cssVars, msg.theme?.geometry?.density);
+  }
+});
+
+function renderDefaultBrowserState(state) {
+  const st = document.getElementById("default-browser-status");
+  const btn = document.getElementById("make-default-browser-btn");
+  if (!st || !btn) return;
+  if (!state?.supported) {
+    st.textContent = "Portable standalone mode (OS integration unavailable)";
+    btn.disabled = true;
+    return;
+  }
+  st.textContent = state.isDefault ? "Homura is your default browser" : "Not set as OS default yet";
+  btn.textContent = state.isDefault ? "Default Active" : "Set Homura as Default";
+  btn.disabled = Boolean(state.isDefault);
+}
+
+HomuraBridge.loadSettingsAsync().then((loaded) => {
+  settings = loaded;
+  syncUI();
+});
+if (window.location.hash === "#appearance") {
+  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === "appearance"));
+  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-appearance"));
+}
+HomuraBridge.getUblockStateAsync().then(renderUblockState);
+HomuraBridge.getDefaultBrowserStateAsync().then(renderDefaultBrowserState);
+applyTheme();
+syncUI();
+refreshSiteExceptions();
+renderInternalsDirectory("");
+bindEvents();

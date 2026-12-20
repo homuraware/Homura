@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Homura Theme Forge</title>
+  <link rel="icon" href="chrome://branding/content/favicon.ico" />
+  <link rel="stylesheet" href="chrome://homura/content/styles/theme-tokens.css" />
+  <link rel="stylesheet" href="chrome://homura/content/pages/themeforge/theme-forge.css" />
+</head>
+<body>
+  <div class="backdrop-layer" aria-hidden="true">
+    <svg xmlns="http://www.w3.org/2000/svg" class="backdrop-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice"></svg>
+  </div>
+  <canvas id="ember-canvas" aria-hidden="true"></canvas>
+
+  <div class="forge-layout">
+    <header class="forge-header">
+      <div class="forge-brand">
+        <img class="page-header-icon" src="chrome://branding/content/icon64.png" alt="Homura" />
+        <div>
+          <h1>Theme Forge</h1>
+          <p>Homura's built-in theme engine &amp; chrome studio — customize backgrounds, bars, colors, and effects without touching web pages.</p>
+        </div>
+      </div>
+      <div class="forge-actions">
+        <button type="button" id="import-json-btn" class="ghost-btn">Import .json</button>
+        <input type="file" id="import-json-file" accept=".json,application/json" hidden="hidden" />
+        <button type="button" id="export-json-btn" class="ghost-btn">Export .json</button>
+        <button type="button" id="reset-preset-btn" class="flame-btn">Reset</button>
+      </div>
+    </header>
+
+    <section class="forge-section">
+      <div class="section-head">
+        <h2>Themes</h2>
+        <span id="active-theme-pill" class="theme-pill">Dark Flames at Night</span>
+      </div>
+      <div id="preset-grid" class="preset-grid"></div>
+      <div class="save-custom-bar">
+        <input type="text" id="custom-theme-name" maxlength="48" placeholder="Name your custom theme..." />
+        <button type="button" id="save-custom-btn" class="ghost-btn">Save to My Themes</button>
+      </div>
+      <div id="saved-themes-wrap" class="saved-themes-wrap hidden">
+        <h3 class="subhead">My Saved Custom Themes</h3>
+        <div id="saved-themes-grid" class="saved-themes-grid"></div>
+      </div>
+    </section>
+
+    <section class="forge-section">
+      <div class="section-head">
+        <h2>Chrome Bar, Tab &amp; Omnibox Styles</h2>
+        <span class="theme-pill">Live Browser Preview</span>
+      </div>
+      <div id="chrome-preview-strip" class="chrome-preview-strip">
+        <div class="preview-tabbar">
+          <div class="preview-tab active">Homura Nightfall</div>
+          <div class="preview-tab">Add-ons Manager</div>
+          <div class="preview-tab preview-plus">+</div>
+        </div>
+        <div class="preview-navbar">
+          <span class="preview-nav-dot"></span>
+          <span class="preview-nav-dot"></span>
+          <div class="preview-urlbar">about:themeforge — Homura Theme Studio</div>
+          <span class="preview-nav-pill">Shield</span>
+        </div>
+      </div>
+      <div class="style-studio-grid">
+        <div class="style-picker-block">
+          <span class="style-label">Top Bar Style</span>
+          <div id="bar-style-group" class="chip-row"></div>
+        </div>
+        <div class="style-picker-block">
+          <span class="style-label">Tab Shape</span>
+          <div id="tab-style-group" class="chip-row"></div>
+        </div>
+        <div class="style-picker-block">
+          <span class="style-label">Address Bar</span>
+          <div id="urlbar-style-group" class="chip-row"></div>
+        </div>
+        <div class="style-picker-block">
+          <span class="style-label">Chrome Density</span>
+          <div id="density-group" class="chip-row">
+            <button type="button" class="density-btn" data-density-opt="compact">Compact</button>
+            <button type="button" class="density-btn" data-density-opt="normal">Balanced</button>
+            <button type="button" class="density-btn" data-density-opt="cozy">Cozy</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="forge-columns">
+      <section class="forge-section">
+        <h2>Colors &amp; Flame Heat</h2>
+        <div class="color-grid" id="color-controls"></div>
+      </section>
+
+      <section class="forge-section">
+        <h2>Wallpapers, Gradients &amp; Images</h2>
+        <label class="toggle-row">
+          <span>Enable Chrome Gradient</span>
+          <input type="checkbox" id="grad-enabled" />
+        </label>
+        <label class="slider-row">
+          <span>Gradient Angle (<span id="grad-angle-val">135</span>°)</span>
+          <input type="range" id="grad-angle" min="0" max="360" />
+        </label>
+        <div class="triple-color">
+          <label>Start <input type="color" id="grad-start" /></label>
+          <label>Mid <input type="color" id="grad-mid" /></label>
+          <label>End <input type="color" id="grad-end" /></label>
+        </div>
+
+        <div class="wallpaper-control">
+          <div class="wallpaper-head">
+            <span>New Tab &amp; Internal Pages Wallpaper</span>
+            <div class="wallpaper-btns">
+              <button type="button" id="browse-newtab-image-btn" class="ghost-sm-btn">Browse Image...</button>
+              <button type="button" id="clear-newtab-image-btn" class="ghost-sm-btn">Clear</button>
+              <input type="file" id="newtab-image-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden="hidden" />
+            </div>
+          </div>
+          <div class="wallpaper-input-row">
+            <div id="newtab-image-preview" class="wallpaper-thumb"><span>Scene</span></div>
+            <input type="url" id="newtab-image" placeholder="Paste https:// URL or Browse local PNG/JPG/WebP/GIF..." />
+          </div>
+        </div>
+
+        <label class="text-row">
+          <span>New Tab Wallpaper Fit</span>
+          <select id="newtab-fit"></select>
+        </label>
+        <label class="slider-row">
+          <span>Wallpaper Contrast Scrim (<span id="newtab-scrim-val">48</span>%)</span>
+          <input type="range" id="newtab-scrim" min="0" max="85" />
+        </label>
+
+        <div class="wallpaper-control">
+          <div class="wallpaper-head">
+            <span>Top Chrome Strip Image (Tabs &amp; Toolbar)</span>
+            <div class="wallpaper-btns">
+              <button type="button" id="browse-chrome-image-btn" class="ghost-sm-btn">Browse Image...</button>
+              <button type="button" id="clear-chrome-image-btn" class="ghost-sm-btn">Clear</button>
+              <input type="file" id="chrome-image-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden="hidden" />
+            </div>
+          </div>
+          <div class="wallpaper-input-row">
+            <div id="chrome-image-preview" class="wallpaper-thumb"><span>None</span></div>
+            <input type="url" id="chrome-image" placeholder="Paste https:// URL or Browse local image..." />
+          </div>
+        </div>
+
+        <label class="slider-row">
+          <span>Top Chrome Image Visibility (<span id="chrome-opacity-val">48</span>%)</span>
+          <input type="range" id="chrome-image-opacity" min="10" max="100" />
+        </label>
+      </section>
+
+      <div class="forge-two-col">
+        <section class="forge-section">
+          <h2>Geometry, Effects &amp; Typography</h2>
+          <label class="slider-row">
+            <span>Corner Roundness (<span id="radius-val">8</span>px)</span>
+            <input type="range" id="geo-radius" min="0" max="18" />
+          </label>
+          <label class="slider-row">
+            <span>Tab Height (<span id="tabheight-val">36</span>px)</span>
+            <input type="range" id="geo-tabheight" min="28" max="46" />
+          </label>
+          <label class="slider-row">
+            <span>Flame Glow Intensity (<span id="glow-val">85</span>%)</span>
+            <input type="range" id="geo-glow" min="0" max="100" />
+          </label>
+          <label class="slider-row">
+            <span>Menu Acrylic Blur (<span id="blur-val">14</span>px)</span>
+            <input type="range" id="eff-blur" min="0" max="32" />
+          </label>
+          <label class="toggle-row">
+            <span>Windows Mica / Acrylic Backdrop</span>
+            <input type="checkbox" id="eff-mica" />
+          </label>
+          <label class="toggle-row">
+            <span>Nightfall Ember Particles</span>
+            <input type="checkbox" id="eff-particles" />
+          </label>
+          <label class="text-row">
+            <span>Backdrop Scene Style</span>
+            <select id="scene-style"></select>
+          </label>
+          <label class="text-row">
+            <span>UI Font Family</span>
+            <select id="ui-font">
+              <option value="Segoe UI Variable, Segoe UI, system-ui, -apple-system, sans-serif">Segoe UI Variable (Default)</option>
+              <option value="Inter, Segoe UI, sans-serif">Inter Clean</option>
+              <option value="Cinzel, Georgia, serif">Cinzel Gothic Serif</option>
+              <option value="Bahnschrift, Segoe UI, sans-serif">Bahnschrift Sharp</option>
+              <option value="Cascadia Mono, Consolas, monospace">Cascadia Mono</option>
+            </select>
+          </label>
+        </section>
+
+        <section class="forge-section">
+          <h2>Day / Night Auto-Switch</h2>
+          <label class="toggle-row">
+            <span>Schedule Automatic Theme Switching</span>
+            <input type="checkbox" id="sched-enabled" />
+          </label>
+          <div class="dual-select">
+            <label>Day Preset (7:00)
+              <select id="sched-day"></select>
+            </label>
+            <label>Night Preset (19:00)
+              <select id="sched-night"></select>
+            </label>
+          </div>
+          <div class="dual-select">
+            <label>Day Start Hour
+              <input type="number" id="sched-day-hr" min="0" max="23" />
+            </label>
+            <label>Night Start Hour
+              <input type="number" id="sched-night-hr" min="0" max="23" />
+            </label>
+          </div>
+          <p id="forge-status" class="status-note">Live changes apply immediately across Homura chrome, internal pages &amp; Library windows.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="chrome://homura/content/pages/themeforge/theme-forge.js"></script>
+</body>
+</html>

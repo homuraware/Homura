@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="obsidianBg" cx="50%" cy="55%" r="55%">
+      <stop offset="0%" stop-color="#1D101B" />
+      <stop offset="65%" stop-color="#0D0A10" />
+      <stop offset="100%" stop-color="#060508" />
+    </radialGradient>
+    <linearGradient id="darkFlameOuter" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#6F0C22" />
+      <stop offset="48%" stop-color="#D92D1C" />
+      <stop offset="100%" stop-color="#FF8C24" />
+    </linearGradient>
+    <linearGradient id="darkFlameCore" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#220912" />
+      <stop offset="60%" stop-color="#B0182E" />
+      <stop offset="100%" stop-color="#FFD074" />
+    </linearGradient>
+    <linearGradient id="gothicRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF5A24" stop-opacity="0.85" />
+      <stop offset="50%" stop-color="#4A1A2C" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#FF9A3C" stop-opacity="0.85" />
+    </linearGradient>
+  </defs>
+  <!-- Gothic Diamond Crest -->
+  <polygon points="128,12 244,128 128,244 12,128" fill="url(#obsidianBg)" stroke="url(#gothicRim)" stroke-width="6" />
+  <polygon points="128,28 228,128 128,228 28,128" fill="none" stroke="#2B1925" stroke-width="2" />
+  <!-- Outer Dark Flame -->
+  <path d="M128 42 C142 74, 178 96, 176 140 C174 176, 152 198, 128 204 C104 198, 82 176, 80 140 C78 96, 114 74, 128 42 Z"
+        fill="url(#darkFlameOuter)" />
+  <!-- Secondary Gothic Flame Wings -->
+  <path d="M88 158 C66 138, 68 106, 88 86 C82 114, 94 132, 102 146 Z" fill="#8C122A" opacity="0.9" />
+  <path d="M168 158 C190 138, 188 106, 168 86 C174 114, 162 132, 154 146 Z" fill="#8C122A" opacity="0.9" />
+  <!-- Inner Ember Core -->
+  <path d="M128 84 C139 108, 156 124, 152 152 C149 172, 139 186, 128 190 C117 186, 107 172, 104 152 C100 124, 117 108, 128 84 Z"
+        fill="url(#darkFlameCore)" />
+  <!-- Sharp Obsidian Cut -->
+  <polygon points="128,132 140,164 128,186 116,164" fill="#0B070C" opacity="0.92" />
+</svg>

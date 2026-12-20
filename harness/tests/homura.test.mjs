@@ -1,0 +1,1018 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  HOMURA_NEWTAB_URL,
+  parseHomepagePref,
+  resolveHomepagePref,
+} from "../../browser/homura/shared/updater-core.mjs";
+import {
+  attributeProcessMemory,
+  classifyRamHeatTier,
+  formatMemoryLabel,
+  normalizeRamBadgeDisplayMode,
+} from "../../browser/homura/shared/ram-core.mjs";
+import {
+  THERMAL_STATES,
+  evaluateTabThermalState,
+  isTabShielded,
+  planCeilingEvictions,
+  planExtinguishSweep,
+} from "../../browser/homura/shared/thermal-core.mjs";
+import {
+  THEME_PRESETS,
+  resolveScheduledThemeId,
+  sanitizeTheme,
+  themeToCssVars,
+} from "../../browser/homura/shared/theme-core.mjs";
+import {
+  PRESET_SCENE_MAP,
+  SCENE_STYLES,
+  buildSceneSvgString,
+  getSparkProfile,
+  resolveSceneStyle,
+} from "../../browser/homura/shared/backdrop-scenes.mjs";
+import {
+  buildPrePaintAntiAiCss,
+  findCollapsibleAiWrapper,
+  matchAntiAiRules,
+  maybeRewriteGoogleClassicWebUrl,
+  toggleBypassHost,
+} from "../../browser/homura/shared/anti-ai-core.mjs";
+import {
+  buildFallbackBriefing,
+  buildRssFeedDescriptors,
+  CURATED_NEWS_SOURCES,
+  normalizeNewsSourceInput,
+  extractAlternateRssFromHtml,
+  buildSearchUrl,
+  dedupeAndFilterArticles,
+  extractOgImageFromHtml,
+  formatTemp,
+  inferCityFromTimezone,
+  isSponsoredNewsItem,
+  SEARCH_PROVIDERS,
+  stripHtmlTags,
+  unwrapNewsRedirectUrl,
+  wmoWeatherInfo,
+} from "../../browser/homura/shared/startpage-core.mjs";
+import {
+  BIRD_X,
+  createInitialGameState,
+  createPerchedPhoenixButton,
+  createRovingPhoenixEasterEgg,
+  flapBird,
+  GROUND_Y,
+  stepGame,
+} from "../../browser/homura/shared/ember-flight.mjs";
+import {
+  buildAutoDarkCss,
+  computeRelativeLuminance,
+  parseCssRgb,
+  shouldAutoDarkenPage,
+  toggleDarkBypassHost,
+} from "../../browser/homura/shared/dark-mode-core.mjs";
+import { stripTrackingParams } from "../../browser/homura/shared/url-hygiene-core.mjs";
+import { ENGINE_INTERNALS_GROUPS } from "../../browser/homura/shared/internals-core.mjs";
+import {
+  buildTimeTravelFallbackUrl,
+  buildWaybackUrl,
+  ERA_PRESETS,
+  formatWaybackTimestamp,
+  isSearchQueryUrl,
+  maskWaybackUrlForDisplay,
+  normalizeDateStr,
+  parseTimeTravelFallbackUrl,
+  parseWaybackUrl,
+  shouldInterceptTimeTravel,
+} from "../../browser/homura/shared/time-travel-core.mjs";
+import {
+  parseChromiumBookmarksJson,
+  parseLoginsCsv,
+  parseNetscapeBookmarksHtml,
+} from "../../browser/homura/shared/importer-core.mjs";
+import {
+  addCustomWorkspace,
+  DEFAULT_WORKSPACES,
+  getAllWorkspaces,
+  parseCustomWorkspaces,
+  popEphemeralClosedTab,
+  pushEphemeralClosedTab,
+  removeCustomWorkspace,
+  resolveWorkspaceTabVisibility,
+} from "../../browser/homura/shared/workspaces-core.mjs";
+import {
+  DEFAULT_PINNED_TOOLBAR_BUTTONS,
+  parsePinnedToolbarButtons,
+  TOOLBAR_BUTTON_DEFS,
+  toggleToolbarButtonPin,
+} from "../../browser/homura/shared/toolbar-core.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const RULES_PATH = path.resolve(__dirname, "../../browser/homura/config/anti-ai-rules.json");
+const ANTI_AI_RULES = JSON.parse(fs.readFileSync(RULES_PATH, "utf-8"));
+
+test("RAM Core: formats compact and explicit memory sizes and shared markers", () => {
+  assert.equal(formatMemoryLabel(0, "compact"), "0M");
+  assert.equal(formatMemoryLabel(0, "explicit"), "0 MB");
+  assert.equal(formatMemoryLabel(48 * 1024 * 1024, "compact", false), "48M");
+  assert.equal(formatMemoryLabel(48 * 1024 * 1024, "compact", true), "~48M");
+  assert.equal(formatMemoryLabel(1536 * 1024 * 1024, "explicit", false), "1.5 GB");
+});
+
+test("RAM Core: classifies thermal heat tiers, display modes, and splits shared processes cleanly", () => {
+  assert.equal(normalizeRamBadgeDisplayMode(), "flame");
+  assert.equal(normalizeRamBadgeDisplayMode("flame-hover"), "flame-hover");
+  assert.equal(normalizeRamBadgeDisplayMode("HYBRID"), "hybrid");
+  assert.equal(normalizeRamBadgeDisplayMode("number"), "number");
+  assert.equal(normalizeRamBadgeDisplayMode("invalid"), "flame");
+  assert.equal(classifyRamHeatTier(50 * 1024 * 1024, "ember"), "cool");
+  assert.equal(classifyRamHeatTier(150 * 1024 * 1024, "ember"), "warm");
+  assert.equal(classifyRamHeatTier(420 * 1024 * 1024, "ember"), "hot");
+  assert.equal(classifyRamHeatTier(700 * 1024 * 1024, "ember"), "critical");
+  assert.equal(classifyRamHeatTier(200 * 1024 * 1024, "ash"), "ash");
+
+  const tabs = [
+    { id: "a", weightHint: 1 },
+    { id: "b", weightHint: 1 },
+    { id: "c", discarded: true, thermalState: "ash" },
+  ];
+  const procs = [{ pid: 42, memoryBytes: 120 * 1024 * 1024, tabIds: ["a", "b", "c"] }];
+  const map = attributeProcessMemory(tabs, procs);
+
+  assert.equal(map.get("a").shared, true);
+  assert.equal(map.get("a").sharedCount, 2);
+  assert.equal(map.get("a").bytes, 60 * 1024 * 1024);
+  assert.equal(map.get("c").bytes, 0);
+});
+
+test("Thermal Engine: transitions Ember -> Smolder -> Ash while protecting Streaming Shield", () => {
+  const now = 1_000_000;
+  assert.equal(
+    evaluateTabThermalState({ active: false, lastActiveAt: now - 30_000 }, now),
+    THERMAL_STATES.EMBER
+  );
+  assert.equal(
+    evaluateTabThermalState({ active: false, lastActiveAt: now - 3 * 60_000 }, now),
+    THERMAL_STATES.SMOLDER
+  );
+  assert.equal(
+    evaluateTabThermalState({ active: false, lastActiveAt: now - 11 * 60_000 }, now),
+    THERMAL_STATES.ASH
+  );
+  // Active streaming video/DRM stays protected in Ember indefinitely
+  assert.equal(
+    evaluateTabThermalState(
+      { active: false, drmActive: true, videoPlaying: true, lastActiveAt: now - 60 * 60_000 },
+      now
+    ),
+    THERMAL_STATES.EMBER
+  );
+  assert.equal(isTabShielded({ active: false, audioPlaying: true }), true);
+});
+
+test("Thermal Engine: Extinguish sweep and RAM ceiling eviction skip shielded tabs", () => {
+  const tabs = [
+    { id: "active", active: true, memoryBytes: 300 * 1024 * 1024, lastActiveAt: 10 },
+    { id: "stream", videoPlaying: true, memoryBytes: 500 * 1024 * 1024, lastActiveAt: 1 },
+    { id: "heavyIdle", memoryBytes: 220 * 1024 * 1024, lastActiveAt: 2 },
+    { id: "lightIdle", memoryBytes: 40 * 1024 * 1024, lastActiveAt: 5 },
+  ];
+  const sweep = planExtinguishSweep(tabs);
+  assert.deepEqual(sweep.toAsh, ["heavyIdle"]);
+  assert.deepEqual(sweep.toSmolder, ["lightIdle"]);
+  assert.deepEqual(sweep.protectedIds, ["active", "stream"]);
+
+  const victims = planCeilingEvictions(tabs, 1060 * 1024 * 1024, 900);
+  assert.deepEqual(victims, ["heavyIdle"]);
+});
+
+test("Theme Forge: sanitizes untrusted JSON, builds CSS tokens, and resolves Day/Night schedule", () => {
+  const dirty = {
+    name: "Bad;Injection",
+    colors: { flamePrimary: "red;background:url(evil)", bgVoid: "#110912" },
+    gradient: { chromeImage: "javascript:alert(1)" },
+    geometry: { radiusPx: 999 },
+  };
+  const clean = sanitizeTheme(dirty);
+  assert.equal(clean.colors.bgVoid, "#110912");
+  assert.equal(clean.colors.flamePrimary, THEME_PRESETS["dark-flames-night"].colors.flamePrimary);
+  assert.equal(clean.gradient.chromeImage, "");
+  assert.equal(clean.geometry.radiusPx, 18);
+
+  const vars = themeToCssVars(clean);
+  assert.equal(vars["--homura-bg-void"], "#110912");
+  assert.equal(vars["--homura-radius"], "18px");
+
+  const sched = { enabled: true, dayStartHour: 7, nightStartHour: 19, dayThemeId: "cinder-ash", nightThemeId: "dark-flames-night" };
+  assert.equal(resolveScheduledThemeId(sched, 13), "cinder-ash");
+  assert.equal(resolveScheduledThemeId(sched, 23), "dark-flames-night");
+});
+
+test("Theme Forge: all 6 Twilight Ember presets sanitize cleanly and match theme-tokens.css defaults", () => {
+  const expectedIds = [
+    "dark-flames-night",
+    "blood-moon-gothic",
+    "cinder-ash",
+    "obsidian-frost",
+    "neon-ember-arcade",
+    "sunset-phoenix",
+  ];
+  for (const id of expectedIds) {
+    const preset = THEME_PRESETS[id];
+    assert.ok(preset, `Missing preset ${id}`);
+    const clean = sanitizeTheme(preset);
+    assert.equal(clean.id, id);
+    assert.deepEqual(clean.colors, preset.colors);
+    const cssVars = themeToCssVars(preset);
+    assert.equal(cssVars["--homura-bg-void"], preset.colors.bgVoid);
+    assert.equal(cssVars["--homura-flame-primary"], preset.colors.flamePrimary);
+    assert.equal(cssVars["--homura-text-primary"], preset.colors.textPrimary);
+  }
+
+  const defaultVars = themeToCssVars(THEME_PRESETS["dark-flames-night"]);
+  const tokensCss = fs.readFileSync(
+    path.resolve(__dirname, "../../browser/homura/styles/theme-tokens.css"),
+    "utf-8"
+  );
+  const norm = (s) => String(s).replace(/["']/g, "").trim().toLowerCase();
+  for (const [token, val] of Object.entries(defaultVars)) {
+    if (
+      token === "--homura-chrome-image" ||
+      token === "--homura-newtab-image" ||
+      token === "--homura-menu-bg-full" ||
+      token === "--homura-menu-bg-compact"
+    ) {
+      continue;
+    }
+    const match = tokensCss.match(new RegExp(`${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*([^;]+);`));
+    assert.ok(match, `theme-tokens.css missing ${token}`);
+    assert.equal(
+      norm(match[1]),
+      norm(val),
+      `Mismatch for ${token} between theme-core.mjs and theme-tokens.css`
+    );
+  }
+
+  // Verify dynamic atmospheric menu SVGs reflect selected theme palette & block CSS injection
+  const blueVars = themeToCssVars(THEME_PRESETS["obsidian-frost"]);
+  assert.match(blueVars["--homura-menu-bg-full"], /^url\("data:image\/svg\+xml,/);
+  assert.match(decodeURIComponent(blueVars["--homura-menu-bg-full"]), /#2BE4FF/i);
+  assert.match(decodeURIComponent(blueVars["--homura-menu-bg-compact"]), /#5A6BFF/i);
+
+  const bloodVars = themeToCssVars(THEME_PRESETS["blood-moon-gothic"]);
+  assert.match(decodeURIComponent(bloodVars["--homura-menu-bg-full"]), /#FF2A6D/i);
+  assert.match(decodeURIComponent(bloodVars["--homura-menu-bg-compact"]), /#C9184A/i);
+
+  const dirtyVars = themeToCssVars({
+    colors: { flamePrimary: 'red" onload="alert(1)' },
+    gradient: { start: "<script>" },
+  });
+  assert.ok(!decodeURIComponent(dirtyVars["--homura-menu-bg-full"]).includes("alert(1)"));
+  assert.ok(!decodeURIComponent(dirtyVars["--homura-menu-bg-full"]).includes("<script>"));
+});
+
+test("Anti-AI Shield: matches Google Gemini & YouTube rules, respects bypass list, and rewrites ?udm=14 safely", () => {
+  const matchedGoogle = matchAntiAiRules("https://www.google.com/search?q=firefox", ANTI_AI_RULES, {
+    enabled: true,
+    googleGeminiStrip: true,
+  });
+  assert.equal(matchedGoogle.length, 1);
+  assert.equal(matchedGoogle[0].siteKey, "google_search");
+
+  const css = buildPrePaintAntiAiCss(matchedGoogle);
+  assert.match(css, /#m-x-content/);
+  assert.match(css, /display: none !important/);
+  assert.match(css, /min-height: 0 !important/);
+  assert.match(css, /margin: 0 !important/);
+
+  // Verify wrapper climbing collapses outer AI container + divider while stopping before organic results
+  const mkNode = (tag, id = "", text = "", attrs = {}) => ({
+    tagName: tag,
+    id,
+    textContent: text,
+    children: [],
+    parentElement: null,
+    getAttribute: (k) => attrs[k] || "",
+    querySelector: () => attrs._organic || null,
+  });
+  const rso = mkNode("DIV", "rso");
+  const aiMjj = mkNode("DIV", "", "");
+  const aiInner = mkNode("DIV", "m-x-content", "AI Overview summary");
+  const aiFooter = mkNode("DIV", "", "Generative AI is experimental");
+  aiMjj.children = [aiInner, aiFooter];
+  aiInner.parentElement = aiMjj;
+  aiFooter.parentElement = aiMjj;
+  const orgMjj = mkNode("DIV", "", "Mozilla Support", { _organic: { tagName: "H3" } });
+  rso.children = [aiMjj, orgMjj];
+  aiMjj.parentElement = rso;
+  orgMjj.parentElement = rso;
+  assert.equal(findCollapsibleAiWrapper(aiInner), aiMjj);
+
+  const bypassed = matchAntiAiRules("https://www.google.com/search?q=firefox", ANTI_AI_RULES, {
+    enabled: true,
+    bypassHosts: ["www.google.com"],
+  });
+  assert.equal(bypassed.length, 0);
+
+  assert.equal(
+    maybeRewriteGoogleClassicWebUrl("https://www.google.com/search?q=homura", {
+      enabled: true,
+      googleClassicWebUdm14: true,
+    }),
+    "https://www.google.com/search?q=homura&udm=14"
+  );
+  // Preserve explicit Images/Videos/tbm queries
+  assert.equal(
+    maybeRewriteGoogleClassicWebUrl("https://www.google.com/search?q=homura&tbm=isch", {
+      enabled: true,
+      googleClassicWebUdm14: true,
+    }),
+    null
+  );
+
+  const toggledOn = toggleBypassHost([], "https://www.google.com/search?q=homura");
+  assert.equal(toggledOn.bypassed, true);
+  assert.deepEqual(toggledOn.bypassHosts, ["www.google.com"]);
+  const toggledOff = toggleBypassHost(toggledOn.bypassHosts, "www.google.com");
+  assert.equal(toggledOff.bypassed, false);
+  assert.deepEqual(toggledOff.bypassHosts, []);
+});
+
+test("Start Page Core: infers region from timezone cleanly, unwraps redirects, and filters sponsored cards", () => {
+  const nl = inferCityFromTimezone("America/St_Johns");
+  assert.equal(nl.city, "St. John's");
+  assert.equal(nl.country, "CA");
+
+  assert.equal(formatTemp(0, "C"), "0°C");
+  assert.equal(formatTemp(20, "F"), "68°F");
+  assert.equal(wmoWeatherInfo(71).icon, "snow");
+
+  assert.equal(
+    unwrapNewsRedirectUrl("https://www.bing.com/news/apiclick.aspx?ref=FexRss&url=https%3a%2f%2fwww.cbc.ca%2fnews%2fcanada"),
+    "https://www.cbc.ca/news/canada"
+  );
+  assert.equal(isSponsoredNewsItem({ title: "Save 20% Today", source: "Sponsored Partner" }), true);
+  assert.equal(isSponsoredNewsItem({ title: "Harbor Weather Update", source: "CBC News" }), false);
+
+  const preview = buildFallbackBriefing(nl, "C");
+  assert.ok(preview.articles.length >= 3);
+  assert.equal(preview.offline, true);
+});
+
+test("Obsidian Dark Engine: detects white vs native dark pages, preserves media, and toggles site bypasses", () => {
+  const white = parseCssRgb("rgb(255, 255, 255)");
+  assert.ok(computeRelativeLuminance(white) > 0.9);
+  const dark = parseCssRgb("rgb(15, 14, 19)");
+  assert.ok(computeRelativeLuminance(dark) < 0.02);
+
+  assert.equal(
+    shouldAutoDarkenPage({ mode: "smart", url: "https://example.com", bodyBgColor: "rgb(255, 255, 255)" }),
+    true
+  );
+  assert.equal(
+    shouldAutoDarkenPage({ mode: "smart", url: "https://github.com", bodyBgColor: "rgb(13, 17, 23)" }),
+    false
+  );
+  assert.equal(
+    shouldAutoDarkenPage({ mode: "smart", url: "https://youtube.com", prefersDarkDeclared: true }),
+    false
+  );
+  assert.equal(
+    shouldAutoDarkenPage({ mode: "smart", url: "https://example.com", bodyBgColor: "rgb(255, 255, 255)", bypassHosts: ["example.com"] }),
+    false
+  );
+
+  const css = buildAutoDarkCss({ warmthPct: 8 });
+  assert.match(css, /invert\(0\.92\)/);
+  assert.match(css, /img,\s*picture,\s*video/i);
+  assert.equal(toggleDarkBypassHost([], "https://docs.python.org/3/").bypassed, true);
+});
+
+test("URL Hygiene & Internals Directory: strips tracking params and exposes clean about:* routes", () => {
+  assert.equal(
+    stripTrackingParams("https://example.com/article?utm_source=x&utm_medium=social&id=42&fbclid=abc"),
+    "https://example.com/article?id=42"
+  );
+  assert.equal(
+    stripTrackingParams("https://www.youtube.com/watch?v=dQw4w9WgXcQ&si=track123&t=45"),
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=45"
+  );
+  assert.equal(
+    stripTrackingParams("https://example.org/search?q=homura&si=2"),
+    "https://example.org/search?q=homura&si=2"
+  );
+
+  const allRoutes = ENGINE_INTERNALS_GROUPS.flatMap((g) => g.items);
+  assert.ok(allRoutes.some((i) => i.url === "about:config"));
+  assert.ok(allRoutes.some((i) => i.url === "about:processes"));
+  for (const item of allRoutes) {
+    assert.ok(item.url.startsWith("about:"));
+    assert.equal(/\b(firefox|mozilla)\b/i.test(`${item.title} ${item.desc}`), false);
+  }
+});
+
+test("Optional Browsing History & Welcome Tour: history defaults off, tour covers 6 steps + Chrome spotlight", () => {
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const cfg = fs.readFileSync(path.join(rootDir, "browser", "homura", "autoconfig", "homura.cfg"), "utf8");
+  assert.match(cfg, /defaultPref\("places\.history\.enabled",\s*false\)/);
+  assert.equal(/lockPref\("places\.history\.enabled"/.test(cfg), false);
+
+  const newtabXhtml = fs.readFileSync(
+    path.join(rootDir, "browser", "homura", "pages", "newtab", "nightfall-hearth.xhtml"),
+    "utf8"
+  );
+  assert.match(newtabXhtml, /id="tour-history-enabled"/);
+  assert.match(newtabXhtml, /class="welcome-divider-svg"/);
+  for (let i = 0; i <= 5; i += 1) {
+    assert.ok(newtabXhtml.includes(`data-slide="${i}"`), `missing slide ${i}`);
+  }
+
+  const settingsXhtml = fs.readFileSync(
+    path.join(rootDir, "browser", "homura", "pages", "settings", "homura-settings.xhtml"),
+    "utf8"
+  );
+  assert.match(settingsXhtml, /data-pref="privacy\.historyEnabled"/);
+  assert.match(settingsXhtml, /id="replay-welcome-btn"/);
+
+  const bootstrap = fs.readFileSync(
+    path.join(rootDir, "browser", "homura", "modules", "HomuraBootstrap.sys.mjs"),
+    "utf8"
+  );
+  assert.match(bootstrap, /export function setTourSpotlight/);
+  assert.match(bootstrap, /homura-history/);
+  assert.match(bootstrap, /about:neterror\?\*/);
+});
+
+test("Multi-Scope News & Promoted Search Providers: builds city/province/blend/national feeds, dedupes, and filters", () => {
+  assert.equal(SEARCH_PROVIDERS[0].id, "Startpage");
+  assert.equal(SEARCH_PROVIDERS[0].tier, "private");
+  assert.ok(SEARCH_PROVIDERS.some((p) => p.id === "Google" && p.tier === "classic"));
+  assert.ok(SEARCH_PROVIDERS.some((p) => p.id === "Bing" && p.tier === "classic"));
+  assert.match(buildSearchUrl("Google Classic (No AI)", "linux"), /udm=14/);
+  assert.match(buildSearchUrl("Bing", "homura"), /bing\.com\/search/);
+
+  const baseLoc = {
+    city: "Mount Pearl",
+    region: "Newfoundland & Labrador",
+    country: "CA",
+    activeTopic: "local",
+    interests: ["Gaming", "Space"],
+    customFeeds: [
+      { url: "https://www.cbc.ca/webfeed/rss/rss-canada-newfoundland", label: "CBC NL" },
+      { url: "javascript:alert(1)", label: "Bad" },
+    ],
+  };
+
+  const cityFeeds = buildRssFeedDescriptors({ ...baseLoc, newsScope: "city" });
+  assert.equal(cityFeeds[0].tag, "Mount Pearl");
+  assert.ok(cityFeeds.some((f) => f.tag === "Gaming" && f.isInterest));
+  assert.ok(cityFeeds.some((f) => f.tag === "Space" && f.isInterest));
+  assert.ok(cityFeeds.some((f) => f.tag === "CBC NL"));
+  assert.equal(cityFeeds.some((f) => f.tag === "Bad"), false);
+
+  const provFeeds = buildRssFeedDescriptors({ ...baseLoc, newsScope: "province" });
+  assert.equal(provFeeds[0].tag, "Newfoundland & Labrador");
+  assert.match(decodeURIComponent(provFeeds[0].primaryUrl), /Newfoundland & Labrador/);
+
+  const blendFeeds = buildRssFeedDescriptors({ ...baseLoc, newsScope: "blend" });
+  assert.ok(blendFeeds.some((f) => f.tag === "Mount Pearl"));
+  assert.ok(blendFeeds.some((f) => f.tag === "Newfoundland & Labrador"));
+
+  const natFeeds = buildRssFeedDescriptors({ ...baseLoc, newsScope: "national" });
+  assert.equal(natFeeds[0].tag, "Canada");
+  assert.match(decodeURIComponent(natFeeds[0].primaryUrl), /Canada news/i);
+  assert.match(natFeeds[0].fallbackUrl, /bing\.com\/news\/search/i);
+
+  assert.ok(Array.isArray(CURATED_NEWS_SOURCES) && CURATED_NEWS_SOURCES.length >= 12);
+  assert.ok(CURATED_NEWS_SOURCES.some((s) => s.id === "bbc"));
+  assert.ok(CURATED_NEWS_SOURCES.some((s) => s.id === "reuters"));
+
+  const normDomain = normalizeNewsSourceInput("bbc.com", "BBC News");
+  assert.equal(normDomain?.kind, "domain");
+  assert.equal(normDomain?.host, "bbc.com");
+  assert.equal(normDomain?.label, "BBC News");
+
+  const normOutlet = normalizeNewsSourceInput("Associated Press");
+  assert.equal(normOutlet?.kind, "outlet");
+  assert.equal(normOutlet?.label, "Associated Press");
+
+  const normRss = normalizeNewsSourceInput("https://news.example.org/rss.xml");
+  assert.equal(normRss?.kind, "rss");
+  assert.equal(normRss?.url, "https://news.example.org/rss.xml");
+
+  assert.equal(normalizeNewsSourceInput("javascript:alert(1)"), null);
+
+  assert.equal(
+    extractAlternateRssFromHtml(
+      '<head><link rel="alternate" type="application/rss+xml" title="Tech Feed" href="/feed.xml"></head>',
+      "https://news.example.org/article"
+    ),
+    "https://news.example.org/feed.xml"
+  );
+  assert.equal(
+    extractAlternateRssFromHtml(
+      '<head><link href="https://atom.example.org/all.atom" type="application/atom+xml" rel="alternate" /></head>',
+      "https://example.org"
+    ),
+    "https://atom.example.org/all.atom"
+  );
+
+  const srcOnlyFeeds = buildRssFeedDescriptors({
+    ...baseLoc,
+    newsScope: "blend",
+    selectedSources: ["bbc", "arstechnica"],
+    sourceMode: "sources_only",
+    customFeeds: [
+      { kind: "outlet", label: "CBC NL", url: "cbc.ca", enabled: true },
+    ],
+  });
+  assert.ok(srcOnlyFeeds.some((f) => f.tag === "BBC World"));
+  assert.ok(srcOnlyFeeds.some((f) => f.tag === "Ars Technica"));
+  assert.ok(srcOnlyFeeds.some((f) => f.tag === "CBC NL" && decodeURIComponent(f.primaryUrl).includes("site:cbc.ca")));
+  assert.equal(srcOnlyFeeds.some((f) => f.tag === "Mount Pearl"), false);
+
+  const focusedFeeds = buildRssFeedDescriptors({
+    ...baseLoc,
+    newsScope: "blend",
+    sourceMode: "blended",
+    activeInterestFilter: "Gaming",
+  });
+  assert.equal(focusedFeeds[0].tag, "Gaming");
+  assert.equal(focusedFeeds[0].isInterest, true);
+  assert.equal(focusedFeeds.some((f) => f.tag === "Space"), false);
+
+  const filtered = dedupeAndFilterArticles([
+    { title: "Storm Warning for Avalon Peninsula Today", source: "CBC News", url: "https://cbc.ca/story1?utm_x=1", pubDateMs: 200 },
+    { title: "Storm Warning for Avalon Peninsula Today", source: "Yahoo Mirror", url: "https://cbc.ca/story1/", pubDateMs: 190 },
+    { title: "Noisy Gossip Tabloid Story", source: "Tabloid Daily", url: "https://tabloid.example/1", pubDateMs: 300 },
+    { title: "Tech Hub Opens Downtown", source: "Local Wire", url: "https://localwire.example/tech", pubDateMs: 100 },
+  ], {
+    mutedSources: ["tabloid"],
+    mutedKeywords: ["downtown"],
+  });
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].source, "CBC News");
+
+  const withThumbsOnly = dedupeAndFilterArticles([
+    { title: "Story Without Any Thumbnail Image", source: "Wire A", url: "https://a.example/1", imageUrl: "", pubDateMs: 300 },
+    { title: "Story With Real Hero Photo", source: "Wire B", url: "https://b.example/2", imageUrl: "http://cdn.example/photo.jpg", pubDateMs: 200 },
+  ], { requireThumbnails: true });
+  assert.equal(withThumbsOnly.length, 1);
+  assert.equal(withThumbsOnly[0].source, "Wire B");
+
+  assert.equal(
+    stripHtmlTags("Eyedrops recalled &amp;nbsp;&nbsp; &ldquo;Health Canada&rdquo; says &#39;unlikely&#x2019; &ndash; CBC"),
+    "Eyedrops recalled \"Health Canada\" says 'unlikely’ – CBC"
+  );
+
+  assert.equal(
+    extractOgImageFromHtml('<meta property="og:image" content="/hero/storm.jpg">', "https://cbc.ca/news/local"),
+    "https://cbc.ca/hero/storm.jpg"
+  );
+  assert.equal(
+    extractOgImageFromHtml('<meta content="https://cdn.example/card.jpg" name="twitter:image">', "https://example.com"),
+    "https://cdn.example/card.jpg"
+  );
+  assert.equal(
+    extractOgImageFromHtml('<meta property="og:image" content="data:image/png;base64,AAA">', "https://example.com"),
+    ""
+  );
+
+  const many = Array.from({ length: 30 }, (_, i) => ({
+    title: `Unique Local Headline Number ${i + 100} Extended`,
+    source: "Wire",
+    url: `https://wire.example/item-${i}`,
+    pubDateMs: 1000 + i,
+  }));
+  assert.equal(dedupeAndFilterArticles(many, { maxItems: 48 }).length, 30);
+});
+
+test("Ember Flight 16-bit Arcade: flaps, scores passing pillars cleanly, persists high score, and roving bird cycles", () => {
+  assert.equal(typeof createPerchedPhoenixButton, "function");
+  assert.equal(typeof createRovingPhoenixEasterEgg, "function");
+
+  let scheduledFn = null;
+  let rafFn = null;
+  let clicks = 0;
+  let removed = false;
+  const fakeListeners = {};
+  const fakeEl = () => ({
+    style: {},
+    setAttribute() {},
+    appendChild() {},
+    addEventListener(type, fn) {
+      fakeListeners[type] = fn;
+    },
+    getContext() {
+      return { clearRect() {}, fillRect() {}, fillStyle: "" };
+    },
+    remove() {
+      removed = true;
+    },
+  });
+  const fakeDoc = {
+    documentElement: { clientWidth: 1280, clientHeight: 720 },
+    defaultView: {
+      innerWidth: 1280,
+      innerHeight: 720,
+      setTimeout(fn) {
+        scheduledFn = fn;
+        return 1;
+      },
+      clearTimeout() {
+        scheduledFn = null;
+      },
+      requestAnimationFrame(fn) {
+        rafFn = fn;
+        return 2;
+      },
+      cancelAnimationFrame() {
+        rafFn = null;
+      },
+      performance: { now: () => 1000 },
+    },
+    createElementNS: () => fakeEl(),
+  };
+
+  const roving = createRovingPhoenixEasterEgg(fakeDoc, () => {
+    clicks += 1;
+  });
+  assert.equal(roving.getState().phase, "resting");
+  scheduledFn?.();
+  assert.equal(roving.getState().phase, "flying");
+  assert.equal(roving.element.style.pointerEvents, "auto");
+  rafFn?.(2200);
+  assert.ok(roving.element.style.left.endsWith("px"));
+  assert.ok(roving.element.style.transform.includes("scaleX("));
+  fakeListeners.click?.({ preventDefault() {}, stopPropagation() {} });
+  assert.equal(clicks, 1);
+  assert.equal(roving.getState().paused, true);
+  assert.equal(roving.getState().phase, "resting");
+  roving.resume();
+  assert.equal(roving.getState().paused, false);
+  roving.destroy();
+  assert.equal(removed, true);
+  const state = createInitialGameState(2);
+  assert.equal(state.phase, "idle");
+
+  const fl = flapBird(state, () => 0.5);
+  assert.equal(fl.event, "flap");
+  assert.equal(state.phase, "playing");
+
+  // Force one pillar just ahead of BIRD_X that will cross behind BIRD_X smoothly
+  state.pipes.push({ x: BIRD_X - 31, gapTop: 60, gapBottom: 140, scored: false });
+  state.birdY = 95;
+  state.birdVy = 0;
+  const resScore = stepGame(state, () => 0.5);
+  assert.equal(resScore.event, "score");
+  assert.equal(state.score, 1);
+
+  // Advance until bird falls to ground and triggers gameover cleanly
+  state.birdY = GROUND_Y - 1;
+  const resCrash = stepGame(state, () => 0.5);
+  assert.equal(resCrash.event, "gameover");
+  assert.equal(state.phase, "gameover");
+  assert.equal(state.bestScore, 2);
+});
+
+test("Time Travel Core: timestamps, Wayback wrapping/unwrapping, search bypass, and top-bar URL masking", () => {
+  assert.ok(ERA_PRESETS.some((e) => e.label === "2012"));
+  assert.equal(normalizeDateStr("1985-01-01"), "1996-01-01");
+  assert.equal(formatWaybackTimestamp("2012-06-15", "14:30", { useUtc: true }), "20120615143000");
+
+  const parsed = parseWaybackUrl("https://web.archive.org/web/20110615143022id_/http://example.com:80/old-page?x=1");
+  assert.equal(parsed.isWayback, true);
+  assert.equal(parsed.snapshotTs, "20110615143022");
+  assert.equal(parsed.snapshotLabel, "Jun 15, 2011");
+  assert.equal(parsed.originalUrl, "http://example.com/old-page?x=1");
+
+  // Prevent recursive double-wrapping of existing Wayback URLs
+  const rewrapped = buildWaybackUrl(
+    "https://web.archive.org/web/20080101000000/https://www.wikipedia.org/",
+    "20160515120000"
+  );
+  assert.equal(rewrapped, "https://web.archive.org/web/20160515120000/https://www.wikipedia.org/");
+
+  const masked = maskWaybackUrlForDisplay(
+    "https://web.archive.org/web/20080910120000/https://www.wikipedia.org/wiki/Fire",
+    { hideArchiveUrl: true }
+  );
+  assert.equal(masked.masked, true);
+  assert.equal(masked.displayUrl, "www.wikipedia.org/wiki/Fire");
+  assert.equal(masked.fullOriginalUrl, "https://www.wikipedia.org/wiki/Fire");
+  assert.equal(masked.snapshotLabel, "Sep 10, 2008");
+
+  assert.equal(isSearchQueryUrl("https://www.startpage.com/do/search?query=retro"), true);
+  assert.equal(isSearchQueryUrl("https://www.google.com/search?q=homura"), true);
+  assert.equal(isSearchQueryUrl("https://www.google.com/"), false);
+
+  assert.equal(shouldInterceptTimeTravel("https://example.com/blog", { enabled: true, bypassSearches: true }), true);
+  assert.equal(shouldInterceptTimeTravel("https://www.google.com/search?q=homura", { enabled: true, bypassSearches: true }), false);
+  assert.equal(shouldInterceptTimeTravel("https://www.google.com/", { enabled: true, bypassSearches: true }), true);
+  assert.equal(shouldInterceptTimeTravel("http://localhost:3000/", { enabled: true }), false);
+  assert.equal(shouldInterceptTimeTravel("https://web.archive.org/web/2012/https://example.com", { enabled: true }), false);
+  assert.equal(shouldInterceptTimeTravel("https://example.com/home", { enabled: true, bypassHosts: ["example.com"] }), false);
+
+  const missUrl = buildTimeTravelFallbackUrl({
+    originalUrl: "https://example.com/missing",
+    targetDate: "2001-09-11",
+    closestUrl: "https://web.archive.org/web/20020101000000/https://example.com/missing",
+    closestLabel: "Jan 1, 2002",
+  });
+  const decoded = parseTimeTravelFallbackUrl(missUrl);
+  assert.equal(decoded.originalUrl, "https://example.com/missing");
+  assert.equal(decoded.closestLabel, "Jan 1, 2002");
+});
+
+test("Day-1 Browser Migration: parses Chromium Bookmarks JSON, Netscape HTML, and Login CSV cleanly", () => {
+  const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+    <DL><p><DT><H3>Work Docs</H3><DL><p>
+      <DT><A HREF="https://mdn.dev/">MDN Web Docs</A>
+      <DT><A HREF="javascript:alert(1)">Bad</A>
+    </DL></DL>`;
+  const htmlParsed = parseNetscapeBookmarksHtml(html);
+  assert.equal(htmlParsed.length, 1);
+  assert.equal(htmlParsed[0].folder, "Work Docs");
+  assert.equal(htmlParsed[0].url, "https://mdn.dev/");
+
+  const chromeJson = JSON.stringify({
+    roots: {
+      bookmark_bar: {
+        children: [
+          { type: "url", name: "GitHub", url: "https://github.com/" },
+          {
+            type: "folder",
+            name: "Streams",
+            children: [{ type: "url", name: "Twitch", url: "https://www.twitch.tv/" }],
+          },
+        ],
+      },
+    },
+  });
+  const jsonParsed = parseChromiumBookmarksJson(chromeJson);
+  assert.equal(jsonParsed.length, 2);
+  assert.equal(jsonParsed[0].folder, "Favorites");
+  assert.equal(jsonParsed[1].folder, "Streams");
+
+  const csv = 'name,url,username,password\n"Proton, Inc",https://mail.proton.me/login,ada,"pass""word"\n';
+  const logins = parseLoginsCsv(csv);
+  assert.equal(logins.length, 1);
+  assert.equal(logins[0].origin, "https://mail.proton.me");
+  assert.equal(logins[0].username, "ada");
+  assert.equal(logins[0].password, 'pass"word');
+});
+
+test("Workspaces, Ephemeral Ctrl+Shift+T Undo, Call Permissions, & Expanded 8-Step Tour", () => {
+  assert.ok(DEFAULT_WORKSPACES.some((w) => w.id === "work"));
+  const plan = resolveWorkspaceTabVisibility(
+    [
+      { id: "0", pinned: true, workspaceId: "general" },
+      { id: "1", pinned: false, workspaceId: "work" },
+      { id: "2", pinned: false, workspaceId: "media", burner: false, shielded: false },
+      { id: "3", pinned: false, workspaceId: "media", shielded: true },
+    ],
+    "work"
+  );
+  assert.equal(plan[0].visible, true);
+  assert.equal(plan[1].visible, true);
+  assert.equal(plan[2].visible, false);
+  assert.equal(plan[2].shouldSleep, true);
+  assert.equal(plan[3].visible, false);
+  assert.equal(plan[3].shouldSleep, false);
+
+  let stack = pushEphemeralClosedTab([], { url: "https://burner.site", burner: true });
+  assert.equal(stack.length, 0);
+  stack = pushEphemeralClosedTab(stack, { url: "https://docs.example.org/guide", title: "Guide", workspaceId: "work" });
+  assert.equal(stack.length, 1);
+  const popped = popEphemeralClosedTab(stack);
+  assert.equal(popped.item.url, "https://docs.example.org/guide");
+  assert.equal(popped.item.workspaceId, "work");
+  assert.equal(popped.stack.length, 0);
+
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const policies = JSON.parse(fs.readFileSync(path.join(rootDir, "browser", "homura", "config", "homura_policies.json"), "utf8"));
+  assert.equal(policies.policies.Permissions.Camera.BlockNewRequests, false);
+  assert.equal(policies.policies.Permissions.Microphone.BlockNewRequests, false);
+  assert.equal(policies.policies.Permissions.Location.BlockNewRequests, false);
+  assert.equal(policies.policies.Permissions.Notifications.BlockNewRequests, true);
+
+  const newtabXhtml = fs.readFileSync(
+    path.join(rootDir, "browser", "homura", "pages", "newtab", "nightfall-hearth.xhtml"),
+    "utf8"
+  );
+  for (let i = 0; i <= 7; i += 1) {
+    assert.ok(newtabXhtml.includes(`data-slide="${i}"`), `missing tour slide ${i}`);
+  }
+  assert.match(newtabXhtml, /id="tour-tt-enabled"/);
+  assert.match(newtabXhtml, /id="tour-import-auto-btn"/);
+  assert.match(newtabXhtml, /id="tour-restore-session"/);
+  assert.match(newtabXhtml, /id="tour-homepage-mode"/);
+  assert.match(newtabXhtml, /id="tour-make-default-btn"/);
+  assert.match(newtabXhtml, /id="welcome-dont-show-btn"/);
+
+  assert.deepEqual(parseHomepagePref(HOMURA_NEWTAB_URL), { mode: "homura", customUrl: "" });
+  assert.deepEqual(parseHomepagePref("about:blank"), { mode: "blank", customUrl: "" });
+  assert.deepEqual(parseHomepagePref("https://example.org/home"), { mode: "custom", customUrl: "https://example.org/home" });
+  assert.equal(resolveHomepagePref("blank"), "about:blank");
+  assert.equal(resolveHomepagePref("custom", "startpage.com"), "https://startpage.com");
+  assert.equal(resolveHomepagePref("homura"), HOMURA_NEWTAB_URL);
+  assert.equal("Homepage" in policies.policies, false);
+});
+
+test("Toolbar Core: Slim 6 default pins, JSON/CSV normalization, empty preserve, and toggle", () => {
+  assert.deepEqual(DEFAULT_PINNED_TOOLBAR_BUTTONS, ["workspaces", "ram", "bookmarks", "downloads", "shield", "timetravel"]);
+  assert.equal(TOOLBAR_BUTTON_DEFS.length, 13);
+  assert.deepEqual(parsePinnedToolbarButtons("workspaces, ram, invalid, shield, ram"), ["workspaces", "ram", "shield"]);
+  assert.deepEqual(parsePinnedToolbarButtons("[]"), []);
+  assert.deepEqual(parsePinnedToolbarButtons(""), []);
+  assert.deepEqual(parsePinnedToolbarButtons("not-valid{"), [...DEFAULT_PINNED_TOOLBAR_BUTTONS]);
+
+  const added = toggleToolbarButtonPin(DEFAULT_PINNED_TOOLBAR_BUTTONS, "burner", true);
+  assert.ok(added.includes("burner"));
+  assert.equal(added.length, 7);
+  const removed = toggleToolbarButtonPin(added, "timetravel", false);
+  assert.equal(removed.includes("timetravel"), false);
+  assert.equal(removed.length, 6);
+});
+
+test("Custom Workspaces: creates unique slugs, preserves defaults, and deletes safely", () => {
+  let list = parseCustomWorkspaces("[]");
+  list = addCustomWorkspace(list, "Gaming", "#10b981");
+  list = addCustomWorkspace(list, "Gaming", "#38bdf8");
+  assert.equal(list.length, 2);
+  assert.equal(list[0].id, "ws-gaming");
+  assert.equal(list[1].id, "ws-gaming-2");
+
+  const merged = getAllWorkspaces(list);
+  assert.equal(merged.length, DEFAULT_WORKSPACES.length + 2);
+
+  const vis = resolveWorkspaceTabVisibility(
+    [
+      { id: "a", pinned: false, workspaceId: "general" },
+      { id: "b", pinned: false, workspaceId: "ws-gaming" },
+      { id: "c", pinned: true, workspaceId: "work" },
+    ],
+    "ws-gaming",
+    list
+  );
+  assert.deepEqual(
+    vis.map((v) => v.visible),
+    [false, true, true]
+  );
+
+  // Removing a default workspace must be a no-op; removing custom deletes only that item
+  assert.equal(removeCustomWorkspace(list, "general").length, 2);
+  assert.equal(removeCustomWorkspace(list, "ws-gaming").length, 1);
+  assert.equal(removeCustomWorkspace(list, "ws-gaming")[0].id, "ws-gaming-2");
+});
+
+test("Per-Theme Scene Artwork: distinct animated scenes per preset while dark-flames-night stays unchanged", () => {
+  assert.equal(SCENE_STYLES.length, 6);
+  assert.equal(resolveSceneStyle(THEME_PRESETS["dark-flames-night"]), "nightfall-default");
+  assert.equal(resolveSceneStyle(THEME_PRESETS["blood-moon-gothic"]), "blood-moon");
+  assert.equal(resolveSceneStyle(THEME_PRESETS["cinder-ash"]), "cinder-forge");
+  assert.equal(resolveSceneStyle(THEME_PRESETS["obsidian-frost"]), "aurora-frost");
+  assert.equal(resolveSceneStyle(THEME_PRESETS["neon-ember-arcade"]), "synth-grid");
+  assert.equal(resolveSceneStyle(THEME_PRESETS["sunset-phoenix"]), "phoenix-halo");
+
+  // Explicit override + unsafe value fallback
+  assert.equal(
+    resolveSceneStyle({ id: "custom-theme", sceneStyle: "aurora-frost" }),
+    "aurora-frost"
+  );
+  assert.equal(
+    resolveSceneStyle({ id: "custom-theme", sceneStyle: "\"><script>alert(1)</script>" }),
+    "nightfall-default"
+  );
+
+  // Default theme sparks stay strictly classic orange/amber/crimson; non-default matches preset colors
+  const defaultSparks = getSparkProfile(THEME_PRESETS["dark-flames-night"]);
+  assert.deepEqual(defaultSparks.colors, ["234, 88, 42", "229, 154, 75", "194, 59, 78"]);
+  assert.equal(defaultSparks.direction, "up");
+
+  const frostSparks = getSparkProfile(THEME_PRESETS["obsidian-frost"]);
+  assert.equal(frostSparks.scene, "aurora-frost");
+  assert.equal(frostSparks.direction, "drift");
+  assert.notDeepEqual(frostSparks.colors, defaultSparks.colors);
+
+  // Default Nightfall menu SVG keeps static crescent with zero <animate>
+  const defaultSvg = buildSceneSvgString(THEME_PRESETS["dark-flames-night"], {
+    variant: "menu-full",
+    animate: true,
+    idPrefix: "df-",
+  });
+  assert.ok(defaultSvg.includes("backdrop-crescent"));
+  assert.equal(defaultSvg.includes("<animate"), false);
+
+  // Every non-default theme produces distinct geometry and SMIL animations for menu SVGs
+  const signatures = new Map();
+  for (const [presetId, sceneId] of Object.entries(PRESET_SCENE_MAP)) {
+    if (sceneId === "nightfall-default") continue;
+    const svg = buildSceneSvgString(THEME_PRESETS[presetId], {
+      variant: "menu-full",
+      animate: true,
+      idPrefix: `${sceneId}-`,
+    });
+    assert.ok(svg.includes("<animate"), `${presetId} menu SVG should contain animation primitives`);
+    assert.equal(svg.includes("<script"), false);
+    signatures.set(sceneId, svg);
+
+    const vars = themeToCssVars(THEME_PRESETS[presetId]);
+    assert.ok(vars["--homura-menu-bg-full"].startsWith('url("data:image/svg+xml,'));
+    assert.ok(decodeURIComponent(vars["--homura-menu-bg-full"]).includes("<animate"));
+  }
+  assert.ok(signatures.get("blood-moon").includes("blood-moon-umbraSphere"));
+  assert.ok(signatures.get("blood-moon").includes("feGaussianBlur"));
+  assert.ok(signatures.get("cinder-forge").includes("cinder-forge-lavaBloom"));
+  assert.ok(signatures.get("aurora-frost").includes("aurora-frost-auroraEdgeMask"));
+  assert.ok(signatures.get("aurora-frost").includes("M-300,320"));
+  assert.ok(signatures.get("synth-grid").includes("synth-grid-sunMask"));
+  assert.ok(signatures.get("synth-grid").includes("#synth-grid-gridStroke"));
+  assert.ok(signatures.get("phoenix-halo").includes("phoenix-halo-wingOuter"));
+  assert.ok(signatures.get("phoenix-halo").includes("scene-corona-group"));
+
+  // Default Dark Flames at Night ("style 1") uses Seamless Scene bar + Floating Pills tab shape
+  const defaultClean = sanitizeTheme(THEME_PRESETS["dark-flames-night"]);
+  assert.equal(defaultClean.geometry.barStyle, "seamless-aurora");
+  assert.equal(defaultClean.geometry.tabStyle, "floating-pills");
+  assert.equal(sanitizeTheme({ id: "dark-flames-night" }).geometry.barStyle, "seamless-aurora");
+  assert.equal(sanitizeTheme({ id: "dark-flames-night" }).geometry.tabStyle, "floating-pills");
+
+  // Extended Theme Forge schema: bar/tab/urlbar styles, wallpaper fit/scrim/GIF upload, safe fallbacks
+  const customStyled = sanitizeTheme({
+    id: "custom-theme",
+    sceneStyle: "synth-grid",
+    gradient: {
+      newTabImage: "data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs=",
+      chromeImageOpacity: 0.72,
+      newTabImageFit: "tile",
+      newTabScrimPct: 62,
+    },
+    geometry: {
+      barStyle: "floating-strip",
+      tabStyle: "floating-pills",
+      urlbarStyle: "sleek-rect",
+    },
+  });
+  assert.equal(customStyled.geometry.barStyle, "floating-strip");
+  assert.equal(customStyled.geometry.tabStyle, "floating-pills");
+  assert.equal(customStyled.geometry.urlbarStyle, "sleek-rect");
+  assert.equal(customStyled.gradient.newTabImageFit, "tile");
+  assert.equal(customStyled.gradient.newTabScrimPct, 62);
+  assert.ok(customStyled.gradient.newTabImage.startsWith("data:image/gif;base64,"));
+
+  const styledVars = themeToCssVars(customStyled);
+  assert.equal(styledVars["--homura-newtab-repeat"], "repeat");
+  assert.equal(styledVars["--homura-wallpaper-scrim"], "0.62");
+  assert.equal(styledVars["--homura-chrome-image-opacity"], "0.72");
+
+  // Manage History / Library (places.xhtml), integrated about:addons Theme Forge slot & roving neterror Firebird checks
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const tfSys = fs.readFileSync(path.join(rootDir, "browser", "homura", "modules", "ThemeForge.sys.mjs"), "utf8");
+  const bootSys = fs.readFileSync(path.join(rootDir, "browser", "homura", "modules", "HomuraBootstrap.sys.mjs"), "utf8");
+  const chromeCss = fs.readFileSync(path.join(rootDir, "browser", "homura", "styles", "dark-flames.css"), "utf8");
+  const pagesChild = fs.readFileSync(path.join(rootDir, "browser", "homura", "actors", "HomuraPagesChild.sys.mjs"), "utf8");
+  const netErrChild = fs.readFileSync(path.join(rootDir, "browser", "homura", "actors", "NetErrorGameChild.sys.mjs"), "utf8");
+  assert.ok(tfSys.includes("Services.wm.getEnumerator(null)"));
+  assert.ok(bootSys.includes("browser\\/content\\/places\\/"));
+  assert.ok(bootSys.includes("allFrames: true"));
+  assert.ok(chromeCss.includes('@-moz-document url-prefix("chrome://browser/content/places/")'));
+  assert.ok(chromeCss.includes("--organizer-focus-selected-background"));
+  assert.equal(chromeCss.includes("homura-addons-themeforge-btn"), false);
+  assert.equal(chromeCss.includes("#category-theme"), false);
+  assert.ok(chromeCss.includes("#homura-themeforge-slot"));
+  assert.ok(chromeCss.includes("#homura-addons-themeforge-frame"));
+  assert.ok(pagesChild.includes('getElementById("category-theme")'));
+  assert.ok(pagesChild.includes("homura-themeforge-slot"));
+  assert.equal(pagesChild.includes("homura-addons-themeforge-btn"), false);
+  assert.ok(netErrChild.includes("createRovingPhoenixEasterEgg"));
+  assert.equal(netErrChild.includes("homura-bird-anchor"), false);
+  assert.ok(chromeCss.includes('url-prefix("about:neterror")'));
+  assert.ok(chromeCss.includes("#homura-neterror-backdrop"));
+  assert.ok(chromeCss.includes('url-prefix("about:logins")'));
+  assert.ok(chromeCss.includes('url-prefix("chrome://global/content/print.html")'));
+  assert.ok(chromeCss.includes('url-prefix("chrome://devtools/")'));
+  assert.ok(chromeCss.includes('url-prefix("about:devtools-toolbox")'));
+  assert.ok(chromeCss.includes("panelmultiview panelview"));
+  assert.ok(chromeCss.includes("#customization-container"));
+  assert.ok(chromeCss.includes("#homura-page-backdrop"));
+  assert.ok(pagesChild.includes("TOOL_BACKDROP_RE"));
+  assert.ok(pagesChild.includes("TOKEN_ONLY_RE"));
+  assert.ok(pagesChild.includes("homura-logins-emblem"));
+  assert.ok(bootSys.includes("AUX_CHROME_DOC_RE"));
+
+  // Injection-safe SVG escaping when dirty color strings are passed directly
+  const dirtySvg = buildSceneSvgString(
+    {
+      id: "obsidian-frost",
+      colors: { flamePrimary: '#112233" onload="alert(1)' },
+    },
+    { variant: "menu-full", animate: true }
+  );
+  assert.equal(dirtySvg.includes("onload="), false);
+  assert.equal(dirtySvg.includes("<script"), false);
+});

@@ -1,0 +1,46 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+JAR_MANIFESTS += ["jar.mn"]
+
+EXTRA_JS_MODULES.homura += [
+    "components/TabRamBadge.mjs",
+    "modules/BurnerTabs.sys.mjs",
+    "modules/HomuraBootstrap.sys.mjs",
+    "modules/HomuraUpdater.sys.mjs",
+    "modules/TabRamMonitor.sys.mjs",
+    "modules/TabThermalEngine.sys.mjs",
+    "modules/ThemeForge.sys.mjs",
+    "modules/TimeTravelEngine.sys.mjs",
+    "modules/WorkspaceAndTools.sys.mjs",
+]
+
+EXTRA_JS_MODULES.homura.actors += [
+    "actors/AntiAIShieldChild.sys.mjs",
+    "actors/AntiAIShieldParent.sys.mjs",
+    "actors/HomuraPagesChild.sys.mjs",
+    "actors/HomuraPagesParent.sys.mjs",
+    "actors/NetErrorGameChild.sys.mjs",
+    "actors/NetErrorGameParent.sys.mjs",
+    "actors/SiteEnhancementsChild.sys.mjs",
+    "actors/SiteEnhancementsParent.sys.mjs",
+]
+
+EXTRA_JS_MODULES.homura.shared += [
+    "shared/anti-ai-core.mjs",
+    "shared/backdrop-scenes.mjs",
+    "shared/dark-mode-core.mjs",
+    "shared/ember-flight.mjs",
+    "shared/importer-core.mjs",
+    "shared/internals-core.mjs",
+    "shared/ram-core.mjs",
+    "shared/startpage-core.mjs",
+    "shared/theme-core.mjs",
+    "shared/thermal-core.mjs",
+    "shared/time-travel-core.mjs",
+    "shared/toolbar-core.mjs",
+    "shared/updater-core.mjs",
+    "shared/url-hygiene-core.mjs",
+    "shared/workspaces-core.mjs",
+]

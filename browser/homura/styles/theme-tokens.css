@@ -1,0 +1,42 @@
+/* Homura CSS Custom Properties — Refined Obsidian Ember */
+:root {
+  --homura-bg-void: #0f0e13;
+  --homura-bg-surface: #17151c;
+  --homura-bg-elevated: #211e28;
+  --homura-tab-active-bg: #26232e;
+  --homura-flame-primary: #ea582a;
+  --homura-flame-secondary: #e59a4b;
+  --homura-flame-crimson: #c23b4e;
+  --homura-border-subtle: #2d2a37;
+  --homura-text-primary: #f3f1f6;
+  --homura-text-muted: #9b96a6;
+  --homura-ram-cool: #9ca3af;
+  --homura-ram-warm: #e5a93c;
+  --homura-ram-hot: #f0655b;
+  --homura-ram-ash: #6b6775;
+  --homura-grad-start: #18141e;
+  --homura-grad-mid: #0f0e13;
+  --homura-grad-end: #16121a;
+  --homura-bg-gradient: linear-gradient(180deg, #18141e, #0f0e13 55%, #16121a);
+  --homura-menu-bg-full: linear-gradient(148deg, rgba(16, 13, 27, 0.96), rgba(25, 18, 43, 0.95) 55%, rgba(36, 18, 38, 0.96));
+  --homura-menu-bg-compact: linear-gradient(148deg, rgba(20, 17, 29, 0.96), rgba(15, 14, 19, 0.96) 58%, rgba(28, 17, 28, 0.96));
+  --homura-tint-subtle: color-mix(in srgb, var(--homura-flame-primary) 16%, transparent);
+  --homura-tint-strong: color-mix(in srgb, var(--homura-flame-primary) 24%, transparent);
+  --homura-accent-border: color-mix(in srgb, var(--homura-flame-primary) 58%, transparent);
+  --homura-focus-ring: color-mix(in srgb, var(--homura-flame-primary) 22%, transparent);
+  --homura-glass-border: color-mix(in srgb, var(--homura-flame-secondary) 22%, rgba(255, 255, 255, 0.14));
+  --homura-glass-row: color-mix(in srgb, var(--homura-bg-void) 68%, transparent);
+  --homura-accent-text: color-mix(in srgb, var(--homura-flame-secondary) 72%, var(--homura-text-primary));
+  --homura-chrome-image: none;
+  --homura-newtab-image: none;
+  --homura-chrome-image-opacity: 0.48;
+  --homura-newtab-size: cover;
+  --homura-newtab-repeat: no-repeat;
+  --homura-wallpaper-scrim: 0.48;
+  --homura-radius: 8px;
+  --homura-tab-height: 34px;
+  --homura-glow-alpha: 0.25;
+  --homura-blur: 16px;
+  --homura-font-ui: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --homura-font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}

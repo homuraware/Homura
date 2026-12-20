@@ -1,0 +1,131 @@
+name: Build Homura Portable (Windows x64)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      gecko_ref:
+        description: "Upstream mozilla-firefox/firefox branch or tag (e.g. esr140, release, FIREFOX_ESR_140)"
+        required: true
+        default: "esr140"
+      include_ublock:
+        description: "Pre-bundle verified uBlock Origin XPI"
+        type: boolean
+        default: true
+
+jobs:
+  audit-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Homura Preference & Policy Audit
+        run: python scripts/audit_prefs.py
+      - name: Run Unit Tests (RAM, Thermal, Theme, Anti-AI, Release Audit)
+        run: node --test harness/tests/*.test.mjs
+
+  build-win64-portable:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: audit-and-test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify MSVC & Install MozillaBuild + Rust Toolchain
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { throw "Visual Studio Installer vswhere.exe missing on runner" }
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vsPath) { throw "Visual Studio C++ x64 build tools missing on runner" }
+          Write-Host "Using Visual Studio: $vsPath"
+          Invoke-WebRequest -Uri "https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe" -OutFile "$env:TEMP\MozillaBuildSetup.exe"
+          Start-Process -Wait -FilePath "$env:TEMP\MozillaBuildSetup.exe" -ArgumentList "/S"
+          rustup default stable-x86_64-pc-windows-msvc
+
+      - name: Fetch Gecko Source (${{ github.event.inputs.gecko_ref || 'esr140' }})
+        shell: pwsh
+        run: |
+          $ref = "${{ github.event.inputs.gecko_ref || 'esr140' }}"
+          git clone --depth 1 --branch "$ref" https://github.com/mozilla-firefox/firefox.git C:\gecko-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build Homura Branding Icons (ICO & PNGs)
+        shell: pwsh
+        run: node scripts/build_branding_icons.mjs
+
+      - name: Verify Semantic Gecko Anchors (Dry Run)
+        shell: pwsh
+        run: python scripts/apply_patches.py --gecko-dir C:\gecko-dev --dry-run
+
+      - name: Apply Homura Semantic Patches, Overlay & uBlock Origin
+        shell: pwsh
+        run: |
+          $includeUb = "${{ github.event.inputs.include_ublock }}"
+          if ([string]::IsNullOrEmpty($includeUb) -or $includeUb -eq "true") {
+            python scripts/apply_patches.py --gecko-dir C:\gecko-dev --fetch-ublock
+          } else {
+            python scripts/apply_patches.py --gecko-dir C:\gecko-dev
+          }
+
+      - name: Bootstrap & Build Homura C++/Rust Binary
+        shell: pwsh
+        run: |
+          C:\mozilla-build\msys2\usr\bin\bash.exe -lc "cd /c/gecko-dev && export MOZCONFIG=/c/gecko-dev/mozconfig && ./mach --no-interactive bootstrap --application-choice=browser --no-system-changes && ./mach build && ./mach package"
+
+      - name: Assemble & Audit Homura Portable Zip + SHA-256
+        shell: pwsh
+        run: |
+          $stage = "C:\homura-portable"
+          Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path "$stage\data\profile" | Out-Null
+          $pkgZip = Get-ChildItem "C:\gecko-dev\obj-homura-win64\dist\homura-*.win64.zip" | Select-Object -First 1
+          if (-not $pkgZip) { throw "Compiled homura-*.win64.zip not found in obj-homura-win64/dist" }
+          Expand-Archive -Path $pkgZip.FullName -DestinationPath $stage -Force
+          Copy-Item -Path "scripts\portable_launcher.bat" -Destination "$stage\Launch-Homura-Portable.bat"
+          foreach ($legal in @("LICENSE", "NOTICE.md", "PRIVACY.md", "TERMS.md", "SECURITY.md")) {
+            Copy-Item -Path $legal -Destination "$stage\$legal"
+          }
+
+          $appDir = if (Test-Path "$stage\homura\homura.exe") { "$stage\homura" } else { $stage }
+          $includeUb = "${{ github.event.inputs.include_ublock }}"
+          if ($includeUb -eq "false") {
+            node scripts/audit_portable_release.mjs --dir "$appDir" --portable-root "$stage" --require-legal-root --no-ublock
+          } else {
+            node scripts/audit_portable_release.mjs --dir "$appDir" --portable-root "$stage" --require-legal-root
+          }
+
+          Compress-Archive -Path "$stage\*" -DestinationPath "Homura-Portable-win64.zip" -Force
+          $sha = (Get-FileHash "Homura-Portable-win64.zip" -Algorithm SHA256).Hash.ToLower()
+          "$sha  Homura-Portable-win64.zip" | Out-File -Encoding ascii -NoNewline "Homura-Portable-win64.zip.sha256"
+
+      - name: Upload Portable Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Homura-Portable-win64
+          path: |
+            Homura-Portable-win64.zip
+            Homura-Portable-win64.zip.sha256
+
+      - name: Attach Release Assets on Version Tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            Homura-Portable-win64.zip
+            Homura-Portable-win64.zip.sha256
