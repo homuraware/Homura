@@ -50,8 +50,10 @@ import {
   CURATED_RECOMMENDED_ADDONS,
   buildAmoApiUrl,
   buildAmoListingUrl,
+  detectThemeCompatibilityConflict,
   getCuratedAddonById,
 } from "resource://homura/shared/recommended-addons-core.mjs";
+import { showThemeConflictPopup } from "resource://homura/WorkspaceAndTools.sys.mjs";
 
 const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
 const { setTimeout, clearTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
@@ -1403,11 +1405,28 @@ export class HomuraPagesParent extends JSWindowActorParent {
         return { ublockInstalled, ublockActive, states };
       }
 
+      case "HomuraPages:ShowThemeConflict": {
+        const win = this._getChromeWindow();
+        if (win && msg.data?.conflict) {
+          showThemeConflictPopup(win, msg.data);
+        }
+        return { ok: true };
+      }
+
       case "HomuraPages:InstallCuratedAddon": {
         const id = String(msg.data?.id || "");
         const entry = getCuratedAddonById(id);
         if (!entry) {
           return { ok: false, error: "Extension is not in Homura's curated allowlist." };
+        }
+        const preConflict = detectThemeCompatibilityConflict({
+          id: entry.id,
+          type: "extension",
+          name: entry.name,
+        });
+        if (preConflict) {
+          showThemeConflictPopup(this._getChromeWindow(), preConflict);
+          return { ok: false, error: preConflict.reason };
         }
         const fallbackUrl = buildAmoListingUrl(entry.slug);
         try {

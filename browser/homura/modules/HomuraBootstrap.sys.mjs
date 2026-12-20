@@ -21,6 +21,7 @@ import {
   initWorkspacesAndUndo,
   moveTabToWorkspace,
   registerDownloadsExitHygiene,
+  registerThemeExtensionGuard,
   reopenClosedTabFromMemory,
   switchWorkspace,
   toggleReaderMode,
@@ -2435,6 +2436,7 @@ export const HomuraBootstrap = {
     registerHomuraWindowHooks();
     TimeTravelEngine.ensureStarted();
     registerDownloadsExitHygiene();
+    registerThemeExtensionGuard();
     ensureChromeStylesheet();
     Services.prefs.setBoolPref("sidebar.verticalTabs.dragToPinPromo.dismissed", true);
     ThemeForge.applyToWindow(win);

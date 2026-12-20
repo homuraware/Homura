@@ -221,3 +221,167 @@ export function buildAmoApiUrl(slug) {
   const clean = String(slug || "").trim().replace(/[^a-z0-9-]/gi, "");
   return clean ? `https://addons.mozilla.org/api/v5/addons/addon/${clean}/` : "";
 }
+
+export const ALLOWED_INTERNAL_THEMES = new Set([
+  "default-theme@mozilla.org",
+  "firefox-compact-dark@mozilla.org",
+]);
+
+const KNOWN_THEME_CONFLICTS = new Map([
+  [
+    "ATBC@EasonWong",
+    {
+      kind: "theme-extension",
+      recommendedAction: "themeforge",
+      recommendedLabel: "Open Theme Forge",
+      detail:
+        "Dynamically overrides toolbar & tab-bar colors, which conflicts with Homura's Theme Forge palettes and glass bars.",
+    },
+  ],
+  [
+    "FirefoxColor@mozilla.com",
+    {
+      kind: "theme-extension",
+      recommendedAction: "themeforge",
+      recommendedLabel: "Open Theme Forge",
+      detail:
+        "Replaces browser theme tokens & background artwork, breaking Theme Forge scenes and floating pill tabs.",
+    },
+  ],
+  [
+    "vivaldifox@vivaldifox.com",
+    {
+      kind: "theme-extension",
+      recommendedAction: "themeforge",
+      recommendedLabel: "Open Theme Forge",
+      detail:
+        "Rewrites tab & toolbar themes dynamically, conflicting with Homura's Theme Forge and thermal tab badges.",
+    },
+  ],
+  [
+    "addon@darkreader.org",
+    {
+      kind: "dark-mode-extension",
+      recommendedAction: "obsidian",
+      recommendedLabel: "Open Obsidian Settings",
+      detail:
+        "Duplicates Homura's built-in Obsidian Smart Dark Mode while adding significant per-tab RAM & CPU overhead.",
+    },
+  ],
+  [
+    "jid1-QoMgA23G3J5Ffw@jetpack",
+    {
+      kind: "dark-mode-extension",
+      recommendedAction: "obsidian",
+      recommendedLabel: "Open Obsidian Settings",
+      detail:
+        "Conflicts with Homura's built-in Obsidian Smart Dark Mode and Theme Forge surface tokens.",
+    },
+  ],
+  [
+    "{8c5c8c9e-e6c7-470c-85fb-e86cd58308ef}",
+    {
+      kind: "dark-mode-extension",
+      recommendedAction: "obsidian",
+      recommendedLabel: "Open Obsidian Settings",
+      detail:
+        "Conflicts with Homura's built-in Obsidian Smart Dark Mode.",
+    },
+  ],
+  [
+    "dark-background-light-text@khodzhaev",
+    {
+      kind: "dark-mode-extension",
+      recommendedAction: "obsidian",
+      recommendedLabel: "Open Obsidian Settings",
+      detail:
+        "Conflicts with Homura's built-in Obsidian Smart Dark Mode and increases page style memory usage.",
+    },
+  ],
+]);
+
+export function detectThemeCompatibilityConflict({
+  id = "",
+  type = "",
+  name = "",
+  permissions = [],
+} = {}) {
+  const cleanId = String(id || "").trim();
+  const cleanType = String(type || "").toLowerCase().trim();
+  const cleanName = String(name || "").trim();
+  const permList = Array.isArray(permissions)
+    ? permissions.map((p) => String(p).toLowerCase())
+    : [];
+
+  if (cleanId && ALLOWED_INTERNAL_THEMES.has(cleanId)) {
+    return null;
+  }
+
+  if (cleanType === "theme") {
+    const label = cleanName || "External Firefox Theme";
+    return {
+      conflict: true,
+      kind: "theme",
+      addonId: cleanId,
+      addonName: label,
+      title: "Incompatible Firefox Theme Blocked",
+      reason: `"${label}" is an external Firefox theme that overrides Theme Forge's animated scenes, glass transparency, and floating pill tabs.`,
+      recommendedAction: "themeforge",
+      recommendedLabel: "Open Theme Forge",
+    };
+  }
+
+  if (cleanId && KNOWN_THEME_CONFLICTS.has(cleanId)) {
+    const info = KNOWN_THEME_CONFLICTS.get(cleanId);
+    const label = cleanName || cleanId;
+    return {
+      conflict: true,
+      kind: info.kind,
+      addonId: cleanId,
+      addonName: label,
+      title:
+        info.kind === "dark-mode-extension"
+          ? "Redundant Appearance Extension Blocked"
+          : "Theme-Changing Extension Blocked",
+      reason: `"${label}" — ${info.detail}`,
+      recommendedAction: info.recommendedAction,
+      recommendedLabel: info.recommendedLabel,
+    };
+  }
+
+  if (permList.includes("theme")) {
+    const label = cleanName || "Theme Extension";
+    return {
+      conflict: true,
+      kind: "theme-extension",
+      addonId: cleanId,
+      addonName: label,
+      title: "Theme-Changing Extension Blocked",
+      reason: `"${label}" requests browser theme permissions, which conflict with Homura's Theme Forge chrome styling and break transparent toolbars.`,
+      recommendedAction: "themeforge",
+      recommendedLabel: "Open Theme Forge",
+    };
+  }
+
+  if (
+    /^(?:adaptive tab bar color|firefox color|dark reader|midnight lizard|dark background and light text|vivaldifox|chrome mask)/i.test(
+      cleanName
+    )
+  ) {
+    const isDarkMode = /dark reader|midnight lizard|dark background/i.test(cleanName);
+    return {
+      conflict: true,
+      kind: isDarkMode ? "dark-mode-extension" : "theme-extension",
+      addonId: cleanId,
+      addonName: cleanName,
+      title: isDarkMode ? "Redundant Appearance Extension Blocked" : "Theme-Changing Extension Blocked",
+      reason: isDarkMode
+        ? `"${cleanName}" duplicates Homura's built-in Obsidian Smart Dark Mode and increases RAM usage across tabs.`
+        : `"${cleanName}" modifies browser theme colors, which conflicts with Homura's Theme Forge palettes and glass bars.`,
+      recommendedAction: isDarkMode ? "obsidian" : "themeforge",
+      recommendedLabel: isDarkMode ? "Open Obsidian Settings" : "Open Theme Forge",
+    };
+  }
+
+  return null;
+}

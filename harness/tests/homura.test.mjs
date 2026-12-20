@@ -17,10 +17,12 @@ import {
   resolveSocialVideoTarget,
 } from "../../browser/homura/shared/video-grabber-core.mjs";
 import {
+  ALLOWED_INTERNAL_THEMES,
   CURATED_ADDON_CATEGORIES,
   CURATED_RECOMMENDED_ADDONS,
   buildAmoApiUrl,
   buildAmoListingUrl,
+  detectThemeCompatibilityConflict,
   filterCuratedAddons,
   getCuratedAddonById,
 } from "../../browser/homura/shared/recommended-addons-core.mjs";
@@ -1164,4 +1166,48 @@ test("Curated Recommended Add-ons: non-empty zero-bloat catalog, categories, and
   assert.ok(privacyOnly.every((item) => item.category === "privacy"));
   assert.equal(filterCuratedAddons("all", "bitwarden").length, 1);
   assert.equal(getCuratedAddonById("unknown@evil"), null);
+
+  // Theme & appearance extension conflict guard
+  assert.ok(ALLOWED_INTERNAL_THEMES.has("firefox-compact-dark@mozilla.org"));
+  assert.equal(
+    detectThemeCompatibilityConflict({ id: "firefox-compact-dark@mozilla.org", type: "theme", name: "Dark" }),
+    null
+  );
+  assert.equal(
+    detectThemeCompatibilityConflict({ id: sponsor.id, type: "extension", name: sponsor.name, permissions: ["storage"] }),
+    null
+  );
+
+  const extTheme = detectThemeCompatibilityConflict({
+    id: "twilight-city@amo",
+    type: "theme",
+    name: "Twilight Cityscape",
+  });
+  assert.equal(extTheme?.conflict, true);
+  assert.equal(extTheme?.recommendedAction, "themeforge");
+
+  const permTheme = detectThemeCompatibilityConflict({
+    id: "custom-recolor@example",
+    type: "extension",
+    name: "Random Tab Styler",
+    permissions: ["tabs", "theme"],
+  });
+  assert.equal(permTheme?.conflict, true);
+  assert.equal(permTheme?.recommendedAction, "themeforge");
+
+  const atbc = detectThemeCompatibilityConflict({
+    id: "ATBC@EasonWong",
+    type: "extension",
+    name: "Adaptive Tab Bar Color",
+  });
+  assert.equal(atbc?.conflict, true);
+  assert.equal(atbc?.recommendedAction, "themeforge");
+
+  const dr = detectThemeCompatibilityConflict({
+    id: "addon@darkreader.org",
+    type: "extension",
+    name: "Dark Reader",
+  });
+  assert.equal(dr?.conflict, true);
+  assert.equal(dr?.recommendedAction, "obsidian");
 });

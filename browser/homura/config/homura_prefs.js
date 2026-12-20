@@ -58,6 +58,7 @@ pref("app.normandy.enabled", false);
 pref("app.normandy.api_url", "");
 pref("app.shield.optoutstudies.enabled", false);
 pref("browser.discovery.enabled", false);
+pref("extensions.htmlaboutaddons.recommendations.enabled", false);
 pref("browser.ping-centre.telemetry", false);
 pref("extensions.pocket.enabled", false);
 pref("browser.newtabpage.activity-stream.feeds.telemetry", false);

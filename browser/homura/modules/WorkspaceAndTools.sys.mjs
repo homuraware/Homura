@@ -20,8 +20,13 @@ import {
   WORKSPACE_COLORS,
 } from "resource://homura/shared/workspaces-core.mjs";
 import { parseWaybackUrl } from "resource://homura/shared/time-travel-core.mjs";
+import {
+  ALLOWED_INTERNAL_THEMES,
+  detectThemeCompatibilityConflict,
+} from "resource://homura/shared/recommended-addons-core.mjs";
 
 const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const PREF_ACTIVE_WS = "homura.workspaces.active";
@@ -1138,4 +1143,211 @@ export function ensureDownloadsDrawer(win) {
   drawer.append(head, listEl);
   doc.documentElement.appendChild(drawer);
   return drawer;
+}
+
+/* ============== Theme & Appearance Extension Compatibility Guard ============== */
+
+let themeGuardRegistered = false;
+
+export function showThemeConflictPopup(win, conflict) {
+  const targetWin = win || Services.wm.getMostRecentBrowserWindow();
+  const doc = targetWin?.document;
+  if (!doc?.documentElement || !conflict?.conflict) return;
+
+  doc.getElementById("homura-theme-conflict-overlay")?.remove();
+
+  const overlay = doc.createElementNS(HTML_NS, "div");
+  overlay.id = "homura-theme-conflict-overlay";
+
+  const card = doc.createElementNS(HTML_NS, "div");
+  card.id = "homura-theme-conflict-card";
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-modal", "true");
+
+  const header = doc.createElementNS(HTML_NS, "div");
+  header.className = "homura-conflict-head";
+
+  const iconWrap = doc.createElementNS(HTML_NS, "div");
+  iconWrap.className = "homura-conflict-icon";
+  const svg = doc.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  for (const d of [
+    "M12 2L4 5.5v6.5c0 5.1 3.4 9.6 8 10.9 4.6-1.3 8-5.8 8-10.9V5.5L12 2z",
+    "M12 8v5",
+    "M12 16h.01",
+  ]) {
+    const p = doc.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", d);
+    svg.appendChild(p);
+  }
+  iconWrap.appendChild(svg);
+
+  const titleBox = doc.createElementNS(HTML_NS, "div");
+  titleBox.className = "homura-conflict-titlebox";
+  const h3 = doc.createElementNS(HTML_NS, "h3");
+  h3.textContent = conflict.title || "Incompatible Appearance Add-on Blocked";
+  const pill = doc.createElementNS(HTML_NS, "span");
+  pill.className = "homura-conflict-name-pill";
+  pill.textContent = conflict.addonName || "External Theme / Extension";
+  titleBox.append(h3, pill);
+
+  const closeBtn = doc.createElementNS(HTML_NS, "button");
+  closeBtn.type = "button";
+  closeBtn.className = "homura-icon-btn";
+  closeBtn.title = "Close";
+  const closeSvg = doc.createElementNS(SVG_NS, "svg");
+  closeSvg.setAttribute("viewBox", "0 0 24 24");
+  for (const d of ["M18 6 6 18", "M6 6l12 12"]) {
+    const p = doc.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", d);
+    closeSvg.appendChild(p);
+  }
+  closeBtn.appendChild(closeSvg);
+
+  header.append(iconWrap, titleBox, closeBtn);
+
+  const msg = doc.createElementNS(HTML_NS, "p");
+  msg.className = "homura-conflict-msg";
+  msg.textContent =
+    conflict.reason ||
+    "External Firefox themes and theme-changing extensions break Homura's Theme Forge styling and transparent glass chrome.";
+
+  const tip = doc.createElementNS(HTML_NS, "div");
+  tip.className = "homura-conflict-tip";
+  tip.textContent =
+    conflict.recommendedAction === "obsidian"
+      ? "Use Homura's built-in Obsidian Smart Dark Mode in Settings -> Appearance for crisp low-RAM site darkening."
+      : "Use Theme Forge inside Add-ons Manager (or Ctrl+Shift+T menu) for built-in palettes, custom wallpapers, and glass tab shapes.";
+
+  const actions = doc.createElementNS(HTML_NS, "div");
+  actions.className = "homura-conflict-actions";
+
+  const dismiss = () => {
+    overlay.remove();
+    doc.removeEventListener("keydown", onKey, true);
+  };
+  const onKey = (ev) => {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      dismiss();
+    }
+  };
+  doc.addEventListener("keydown", onKey, true);
+  overlay.addEventListener("click", (ev) => {
+    if (ev.target === overlay) dismiss();
+  });
+  closeBtn.addEventListener("click", dismiss);
+
+  const dismissBtn = doc.createElementNS(HTML_NS, "button");
+  dismissBtn.type = "button";
+  dismissBtn.className = "homura-conflict-sec-btn";
+  dismissBtn.textContent = "Got It";
+  dismissBtn.addEventListener("click", dismiss);
+
+  const primaryBtn = doc.createElementNS(HTML_NS, "button");
+  primaryBtn.type = "button";
+  primaryBtn.className = "homura-conflict-pri-btn";
+  primaryBtn.textContent = conflict.recommendedLabel || "Open Theme Forge";
+  primaryBtn.addEventListener("click", () => {
+    dismiss();
+    const targetUrl =
+      conflict.recommendedAction === "obsidian" ? "about:settings" : "about:addons#themeforge";
+    try {
+      targetWin.openTrustedLinkIn?.(targetUrl, "tab");
+    } catch {
+      // Ignore link fallback issues
+    }
+  });
+
+  actions.append(dismissBtn, primaryBtn);
+  card.append(header, msg, tip, actions);
+  overlay.appendChild(card);
+  doc.documentElement.appendChild(overlay);
+}
+
+function inspectAddonConflict(addon) {
+  if (!addon) return null;
+  const perms = addon.userPermissions?.permissions || addon.permissions || [];
+  return detectThemeCompatibilityConflict({
+    id: addon.id,
+    type: addon.type,
+    name: addon.name,
+    permissions: perms,
+  });
+}
+
+async function neutralizeEnabledConflict(addon) {
+  try {
+    if (addon.type === "theme" && !ALLOWED_INTERNAL_THEMES.has(addon.id)) {
+      const darkBase = await AddonManager.getAddonByID("firefox-compact-dark@mozilla.org");
+      await darkBase?.enable?.();
+    }
+    if (addon.userDisabled === false && typeof addon.disable === "function") {
+      await addon.disable();
+    }
+  } catch {
+    // Non-fatal fallback
+  }
+}
+
+export function registerThemeExtensionGuard() {
+  if (themeGuardRegistered) return;
+  themeGuardRegistered = true;
+
+  try {
+    AddonManager.addInstallListener({
+      onDownloadEnded(install) {
+        const conflict = inspectAddonConflict(install?.addon);
+        if (!conflict) return true;
+        try {
+          install.cancel();
+        } catch {
+          // Ignore cancel error
+        }
+        showThemeConflictPopup(Services.wm.getMostRecentBrowserWindow(), conflict);
+        return false;
+      },
+      onInstallStarted(install) {
+        const conflict = inspectAddonConflict(install?.addon);
+        if (!conflict) return true;
+        try {
+          install.cancel();
+        } catch {
+          // Ignore cancel error
+        }
+        showThemeConflictPopup(Services.wm.getMostRecentBrowserWindow(), conflict);
+        return false;
+      },
+    });
+
+    AddonManager.addAddonListener({
+      onInstalled(addon) {
+        const conflict = inspectAddonConflict(addon);
+        if (!conflict) return;
+        neutralizeEnabledConflict(addon);
+        showThemeConflictPopup(Services.wm.getMostRecentBrowserWindow(), conflict);
+      },
+      onEnabled(addon) {
+        const conflict = inspectAddonConflict(addon);
+        if (!conflict) return;
+        neutralizeEnabledConflict(addon);
+        showThemeConflictPopup(Services.wm.getMostRecentBrowserWindow(), conflict);
+      },
+    });
+
+    // Enforce cleanly on startup if an older profile already had an incompatible theme enabled.
+    AddonManager.getAddonsByTypes(["theme", "extension"])
+      .then((addons) => {
+        for (const addon of addons || []) {
+          if (!addon?.isActive) continue;
+          const conflict = inspectAddonConflict(addon);
+          if (conflict) {
+            neutralizeEnabledConflict(addon);
+          }
+        }
+      })
+      .catch(() => {});
+  } catch {
+    themeGuardRegistered = false;
+  }
 }
