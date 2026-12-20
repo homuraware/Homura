@@ -19,12 +19,22 @@
   </p>
 
   <p>
-    <a href="#-signature-features">Features</a> &bull;
-    <a href="#-themes--visual-overhaul">Theme Forge &amp; Scenes</a> &bull;
-    <a href="#-architecture--c-gecko-fork">Path-3 Architecture</a> &bull;
-    <a href="#-built-in-about-pages">Internal Pages</a> &bull;
-    <a href="#-building--testing">Build &amp; Test</a> &bull;
-    <a href="#-privacy-security--legal">Privacy &amp; Legal</a>
+    <a href="https://github.com/homuraware/Homura/releases/latest">
+      <img src="https://img.shields.io/badge/Download%20Beta-Homura%20Installer%20(.exe)-EA582A?style=for-the-badge&logo=windows&logoColor=white" alt="Download Homura Setup Installer"/>
+    </a>
+    <a href="https://github.com/homuraware/Homura/releases/latest/download/Homura-Portable-win64.zip">
+      <img src="https://img.shields.io/badge/Download%20Portable-Windows%20x64%20(.zip)-C23B4E?style=for-the-badge" alt="Download Homura Portable Zip"/>
+    </a>
+  </p>
+
+  <p>
+    <a href="#signature-features">Features</a> &bull;
+    <a href="#custom-windows-installer--portable-edition">Installer</a> &bull;
+    <a href="#themes--visual-overhaul">Theme Forge &amp; Scenes</a> &bull;
+    <a href="#path-3-architecture--c-gecko-fork">Path-3 Architecture</a> &bull;
+    <a href="#built-in-about-pages">Internal Pages</a> &bull;
+    <a href="#building--testing">Build &amp; Test</a> &bull;
+    <a href="#privacy-security--legal">Privacy &amp; Legal</a>
   </p>
 </div>
 
@@ -50,6 +60,26 @@ Modern desktop browsers routinely ship bundled generative AI sidebars, sponsored
 | **Idle Tab Memory** | **Ember &rarr; Smolder &rarr; Ash (0 MB)** lifecycle + `ChromeUtils.homuraTrimTabMemory` C++ hook | Background tabs linger at hundreds of MBs |
 | **Streaming Protection** | **Streaming Shield** protects playing video/audio/DRM/WebRTC tabs from throttling or discard | Background tab unloaders risk interrupting media |
 | **Update Philosophy** | `--disable-updater`, `app.update.auto = false` — updates checked **only** when clicked by the user | Background `updater.exe` & maintenance service |
+
+---
+
+## Custom Windows Installer & Portable Edition
+
+Choose between a guided **Tour-themed Setup (`Homura-Setup-win64.exe`)** or a **zero-install Portable archive (`Homura-Portable-win64.zip`)** built straight from our Path-3 CI release pipeline:
+
+<div align="center">
+  <img src="./docs/screenshots/feature-installer-setup.png" alt="Homura Tour-Themed Custom Windows Setup Installer" width="88%"/>
+  <br/>
+  <sub><em>Custom WPF Windows Setup (<code>Homura-Setup-win64.exe</code>) styled after Dark Flames at Night &amp; Homura's Welcome Tour &mdash; supports <b>Standard Per-User Install</b> (no UAC needed, clean Add/Remove Programs uninstaller) and <b>Portable Extract</b> mode.</em></sub>
+</div>
+
+<br/>
+
+| Edition | Direct Link | Best For |
+| :--- | :--- | :--- |
+| **Windows Setup Installer** | [`Homura-Setup-win64.exe`](https://github.com/homuraware/Homura/releases/latest/download/Homura-Setup-win64.exe) | 1-click guided install with Start Menu, Desktop shortcut &amp; Windows Uninstall support |
+| **Portable Edition** | [`Homura-Portable-win64.zip`](https://github.com/homuraware/Homura/releases/latest/download/Homura-Portable-win64.zip) | USB drives, secondary folders, zero Registry footprint (`Launch-Homura-Portable.bat`) |
+| **Checksums & Releases** | [GitHub Releases (`latest`)](https://github.com/homuraware/Homura/releases/latest) | `.sha256` verification manifests for every beta cut |
 
 ---
 

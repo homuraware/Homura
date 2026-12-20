@@ -5,6 +5,8 @@ tmp-*/
 _firefox-*/
 Homura-Portable-*.zip
 Homura-Portable-*.sha256
+Homura-Setup-*.exe
+Homura-Setup-*.sha256
 
 # Local runtime profile & logs
 data/

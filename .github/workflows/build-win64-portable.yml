@@ -1,5 +1,8 @@
 name: Build Homura Portable (Windows x64)
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
@@ -16,6 +19,10 @@ on:
         description: "Pre-bundle verified uBlock Origin XPI"
         type: boolean
         default: true
+      release_tag:
+        description: "Optional release tag to publish installer & portable zip (e.g. v0.9.0-beta.1)"
+        required: false
+        default: ""
 
 jobs:
   audit-and-test:
@@ -32,6 +39,11 @@ jobs:
         run: python scripts/audit_prefs.py
       - name: Run Unit Tests (RAM, Thermal, Theme, Anti-AI, Release Audit)
         run: node --test harness/tests/*.test.mjs
+      - name: Verify Custom WPF Installer Compiles Cleanly
+        shell: pwsh
+        run: |
+          .\scripts\build_installer.ps1 -AllowPreviewWithoutPayload -OutExe "$env:TEMP\HomuraSetupTest.exe"
+          Remove-Item -Force "$env:TEMP\HomuraSetupTest.exe*" -ErrorAction SilentlyContinue
 
   build-win64-portable:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
@@ -86,7 +98,12 @@ jobs:
       - name: Bootstrap & Build Homura C++/Rust Binary
         shell: pwsh
         run: |
-          C:\mozilla-build\msys2\usr\bin\bash.exe -lc "cd /c/gecko-dev && export MOZCONFIG=/c/gecko-dev/mozconfig && ./mach --no-interactive bootstrap --application-choice=browser --no-system-changes && ./mach build && ./mach package"
+          $env:MSYS2_PATH_TYPE = "inherit"
+          $env:MOZILLABUILD = "C:\mozilla-build"
+          $cargoBinUnix = ($env:USERPROFILE + "\.cargo\bin") -replace "\\", "/" -replace "^([A-Za-z]):", '/$1'
+          $bashCmd = "export PATH=/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/c/mozilla-build/bin:${cargoBinUnix}:\$PATH && cd /c/gecko-dev && export MOZCONFIG=/c/gecko-dev/mozconfig && python3 ./mach --no-interactive bootstrap --application-choice=browser --no-system-changes && python3 ./mach build && python3 ./mach package"
+          C:\mozilla-build\msys2\usr\bin\bash.exe -lc $bashCmd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Assemble & Audit Homura Portable Zip + SHA-256
         shell: pwsh
@@ -114,18 +131,31 @@ jobs:
           $sha = (Get-FileHash "Homura-Portable-win64.zip" -Algorithm SHA256).Hash.ToLower()
           "$sha  Homura-Portable-win64.zip" | Out-File -Encoding ascii -NoNewline "Homura-Portable-win64.zip.sha256"
 
-      - name: Upload Portable Artifact
+      - name: Build Tour-Themed Windows Installer (Homura-Setup-win64.exe)
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts\build_installer.ps1 -PayloadZip "Homura-Portable-win64.zip" -OutExe "Homura-Setup-win64.exe"
+
+      - name: Upload Installer & Portable Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Homura-Portable-win64
+          name: Homura-Win64-Release
           path: |
+            Homura-Setup-win64.exe
+            Homura-Setup-win64.exe.sha256
             Homura-Portable-win64.zip
             Homura-Portable-win64.zip.sha256
 
-      - name: Attach Release Assets on Version Tags
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish Beta Release Assets
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: Homura Browser ${{ github.event.inputs.release_tag || github.ref_name }} (Windows x64 Beta)
+          prerelease: false
+          generate_release_notes: true
           files: |
+            Homura-Setup-win64.exe
+            Homura-Setup-win64.exe.sha256
             Homura-Portable-win64.zip
             Homura-Portable-win64.zip.sha256
