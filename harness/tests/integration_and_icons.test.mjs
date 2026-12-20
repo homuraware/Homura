@@ -23,6 +23,7 @@ test("Semantic Gecko Integrator: patches mock mozilla-esr tree cleanly and is id
   const tmpGecko = fs.mkdtempSync(path.join(os.tmpdir(), "homura-gecko-"));
   try {
     writeMockFile(tmpGecko, "browser/components/moz.build", 'DIRS += [\n    "genai",\n    "pocket",\n    "shopping",\n    "urlbar",\n]\n');
+    writeMockFile(tmpGecko, "browser/moz.configure", 'imply_option("MOZ_APP_VENDOR", "Mozilla")\nimply_option("MOZ_NORMANDY", True)\n');
     writeMockFile(tmpGecko, "toolkit/components/telemetry/moz.build", 'DEFINES["EXAMPLE"] = True\n');
     writeMockFile(tmpGecko, "browser/app/profile/firefox.js", 'pref("startup.homepage", "about:home");\n');
     writeMockFile(

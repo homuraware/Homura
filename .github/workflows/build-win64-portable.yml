@@ -98,13 +98,27 @@ jobs:
       - name: Bootstrap & Build Homura C++/Rust Binary
         shell: pwsh
         run: |
-          $env:MSYS2_PATH_TYPE = "inherit"
-          $env:MOZILLABUILD = "C:\mozilla-build"
           $gitCmdDir = Split-Path -Parent (Get-Command git).Source
-          $gitUnix = $gitCmdDir -replace "\\", "/" -replace "^([A-Za-z]):", '/$1'
-          $cargoBinUnix = ($env:USERPROFILE + "\.cargo\bin") -replace "\\", "/" -replace "^([A-Za-z]):", '/$1'
-          $bashCmd = "export PATH=${gitUnix}:/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/c/mozilla-build/bin:${cargoBinUnix}:/c/mozilla-build/msys2/usr/bin:\$PATH && cd /c/gecko-dev && export MOZCONFIG=/c/gecko-dev/mozconfig && git --version && python3 --version && rustc --version && python3 ./mach --no-interactive bootstrap --application-choice=browser --no-system-changes && python3 ./mach build && python3 ./mach package"
-          C:\mozilla-build\msys2\usr\bin\bash.exe -lc $bashCmd
+          $gitUnix = ($gitCmdDir -replace "\\", "/") -replace "^([A-Za-z]):", { '/' + $_.Groups[1].Value.ToLower() }
+          $cargoBinUnix = (($env:USERPROFILE + "\.cargo\bin") -replace "\\", "/") -replace "^([A-Za-z]):", { '/' + $_.Groups[1].Value.ToLower() }
+          $lines = @(
+            '#!/usr/bin/env bash',
+            'set -euo pipefail',
+            'export MOZCONFIG=/c/gecko-dev/mozconfig',
+            ('export PATH="' + $gitUnix + ':/c/Program Files/Git/cmd:/c/Program Files/Git/bin:/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/c/mozilla-build/bin:' + $cargoBinUnix + ':/c/mozilla-build/msys2/usr/bin:$PATH"'),
+            'command -v git && git --version',
+            'command -v python3 && python3 --version',
+            'command -v rustc && rustc --version',
+            'command -v cargo && cargo --version',
+            'cd /c/gecko-dev',
+            'python3 ./mach --no-interactive bootstrap --application-choice=browser --no-system-changes',
+            'python3 ./mach build',
+            'python3 ./mach package'
+          ) -join "`n"
+          [System.IO.File]::WriteAllText("C:\gecko-dev\.homura_ci_build.sh", ($lines + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+          $env:MSYSTEM = "MINGW64"
+          $env:MOZILLABUILD = "C:\mozilla-build"
+          C:\mozilla-build\msys2\usr\bin\bash.exe -lc "bash /c/gecko-dev/.homura_ci_build.sh"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Assemble & Audit Homura Portable Zip + SHA-256

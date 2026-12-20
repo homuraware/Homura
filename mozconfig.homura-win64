@@ -5,7 +5,6 @@ ac_add_options --enable-application=browser
 ac_add_options --target=x86_64-pc-windows-msvc
 
 # Branding & Portable Identity
-ac_add_options --with-app-name=homura
 ac_add_options --with-app-basename=Homura
 ac_add_options --with-branding=browser/branding/homura
 ac_add_options --with-unsigned-addon-scopes=app,system
@@ -14,7 +13,6 @@ ac_add_options --allow-addon-sideload
 # Performance & Binary Footprint Optimizations
 ac_add_options --enable-release
 ac_add_options --enable-optimize
-ac_add_options --enable-rust-simd
 ac_add_options --disable-debug
 ac_add_options --disable-debug-symbols
 ac_add_options --disable-tests
@@ -22,22 +20,18 @@ ac_add_options --disable-tests
 # Zero Bloat / Zero Telemetry / Zero Background Updater (Compile-Time Removal)
 ac_add_options --disable-crashreporter
 ac_add_options --disable-updater
+ac_add_options --disable-update-agent
 ac_add_options --disable-maintenance-service
 ac_add_options --disable-parental-controls
 ac_add_options --disable-default-browser-agent
-ac_add_options --disable-geckodriver
 
 # Streaming & Hardware Video Acceleration (Keep EME/DRM hooks + AV1/VP9/D3D11)
 ac_add_options --enable-eme=widevine
 # Note: AV1 (dav1d) and D3D11 hardware video decode are enabled by default on Win64 in modern Gecko.
 
-# Strip Mozilla Telemetry, Data Reporting, Sync & Normandy Build Flags
+# Strip Mozilla Telemetry & Override Remoting Identity
 mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-homura-win64
 export MOZ_TELEMETRY_REPORTING=
-export MOZ_DATA_REPORTING=
-export MOZ_SERVICES_HEALTHREPORT=
-export MOZ_NORMANDY=
-export MOZ_CRASHREPORTER=
 export MOZ_REQUIRE_SIGNING=
 export MOZ_INCLUDE_SOURCE_INFO=1
 export MOZ_APP_REMOTINGNAME=HomuraPortable

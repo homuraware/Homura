@@ -77,7 +77,7 @@ def main() -> int:
     errors: list[str] = []
 
     mozconfig = (ROOT / "mozconfig.homura-win64").read_text(encoding="utf-8")
-    for flag in ["--disable-crashreporter", "--disable-updater", "--with-app-name=homura"]:
+    for flag in ["--disable-crashreporter", "--disable-updater", "--with-app-basename=Homura"]:
         if flag not in mozconfig:
             errors.append(f"mozconfig missing required option: {flag}")
 

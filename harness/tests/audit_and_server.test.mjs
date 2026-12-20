@@ -24,7 +24,7 @@ function parsePrefsJs(text) {
 test("Audit: mozconfig, policies.json, homura_prefs.js, and Anti-AI rules enforce zero-AI, zero-telemetry, and uBlock badware shield", () => {
   const mozconfig = fs.readFileSync(path.join(REPO_ROOT, "mozconfig.homura-win64"), "utf-8");
   for (const flag of [
-    "--with-app-name=homura",
+    "--with-app-basename=Homura",
     "--disable-crashreporter",
     "--disable-updater",
     "--enable-eme=widevine",

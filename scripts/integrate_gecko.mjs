@@ -212,7 +212,24 @@ export function integrateGeckoSource(geckoDir, options = {}) {
     }, true, checkOnly)
   );
 
-  // 8. Remove History menu, Ctrl+H hotkey, and upstream confused_fox artwork cleanly (optional across ESR versions)
+  // 8. Remove History menu, Ctrl+H hotkey, upstream confused_fox artwork, and imply HomuraWare vendor in browser/moz.configure
+  results.push(
+    editFile(
+      geckoDir,
+      "browser/moz.configure",
+      (src) => {
+        let out = src
+          .replace(/imply_option\("MOZ_APP_VENDOR",\s*"Mozilla"\)/g, `# ${MARKER}\nimply_option("MOZ_APP_VENDOR", "HomuraWare")`)
+          .replace(/imply_option\("MOZ_SERVICES_HEALTHREPORT",\s*True\)/g, 'imply_option("MOZ_SERVICES_HEALTHREPORT", False)')
+          .replace(/imply_option\("MOZ_SERVICES_SYNC",\s*True\)/g, 'imply_option("MOZ_SERVICES_SYNC", False)')
+          .replace(/imply_option\("MOZ_NORMANDY",\s*True\)/g, 'imply_option("MOZ_NORMANDY", False)');
+        if (out !== src && !out.includes(MARKER)) out = `# ${MARKER}\n` + out;
+        return out;
+      },
+      false,
+      checkOnly
+    )
+  );
   results.push(
     editFile(
       geckoDir,
