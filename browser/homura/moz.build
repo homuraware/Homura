@@ -9,6 +9,7 @@ EXTRA_JS_MODULES.homura += [
     "modules/BurnerTabs.sys.mjs",
     "modules/HomuraBootstrap.sys.mjs",
     "modules/HomuraUpdater.sys.mjs",
+    "modules/HomuraUpdaterUi.sys.mjs",
     "modules/HomuraVideoGrabber.sys.mjs",
     "modules/TabRamMonitor.sys.mjs",
     "modules/TabThermalEngine.sys.mjs",

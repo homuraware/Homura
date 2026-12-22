@@ -829,6 +829,17 @@ namespace HomuraInstaller
                     if (!File.Exists(appExe)) appExe = System.IO.Path.Combine(targetDir, "homura.exe");
                     if (!File.Exists(appExe)) throw new FileNotFoundException("homura.exe missing after extraction", appExe);
 
+                    // Ensure Gecko rebuilds startupCache cleanly if upgrading over an existing install
+                    try
+                    {
+                        string browserSubdir = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(appExe), "browser");
+                        if (Directory.Exists(browserSubdir))
+                        {
+                            File.WriteAllText(System.IO.Path.Combine(browserSubdir, ".purgecaches"), "1", Encoding.ASCII);
+                        }
+                    }
+                    catch { }
+
                     Dispatcher.Invoke(new Action(delegate
                     {
                         SetProgress(0.92);

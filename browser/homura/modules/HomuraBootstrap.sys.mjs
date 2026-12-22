@@ -11,6 +11,8 @@ import { ThemeForge } from "resource://homura/ThemeForge.sys.mjs";
 import { BurnerTabs } from "resource://homura/BurnerTabs.sys.mjs";
 import { TimeTravelEngine } from "resource://homura/TimeTravelEngine.sys.mjs";
 import { HomuraVideoGrabber } from "resource://homura/HomuraVideoGrabber.sys.mjs";
+import { HomuraUpdater } from "resource://homura/HomuraUpdater.sys.mjs";
+import { initWindowUpdaterUi } from "resource://homura/HomuraUpdaterUi.sys.mjs";
 import { resolveSocialVideoTarget } from "resource://homura/shared/video-grabber-core.mjs";
 import {
   applyWorkspaceVisibility,
@@ -90,16 +92,30 @@ function initAuxiliaryChromeWindow(win) {
 export function registerHomuraWindowHooks() {
   if (windowHooksRegistered) return;
   windowHooksRegistered = true;
+  const maybeAttachAux = (win) => {
+    try {
+      const href = win?.document?.documentURI || win?.location?.href || "";
+      if (!AUX_CHROME_DOC_RE.test(href)) return false;
+      if (win.document?.readyState === "interactive" || win.document?.readyState === "complete") {
+        initAuxiliaryChromeWindow(win);
+      } else {
+        win.addEventListener?.("DOMContentLoaded", () => initAuxiliaryChromeWindow(win), { once: true });
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
   try {
     const chromeGlobalObserver = {
-      observe(win) {
+      observe(subject) {
         try {
-          const href = win?.location?.href || win?.document?.documentURI || "";
-          if (!AUX_CHROME_DOC_RE.test(href)) return;
-          if (win.document?.readyState === "interactive" || win.document?.readyState === "complete") {
-            initAuxiliaryChromeWindow(win);
-          } else {
-            win.addEventListener?.("DOMContentLoaded", () => initAuxiliaryChromeWindow(win), { once: true });
+          const win =
+            subject?.defaultView ||
+            (typeof subject?.document !== "undefined" ? subject : null);
+          if (!win) return;
+          if (!maybeAttachAux(win)) {
+            win.addEventListener?.("DOMContentLoaded", () => maybeAttachAux(win), { once: true });
           }
         } catch {
           // Ignore closing window
@@ -107,6 +123,10 @@ export function registerHomuraWindowHooks() {
       },
     };
     Services.obs.addObserver(chromeGlobalObserver, "chrome-document-global-created");
+    Services.obs.addObserver(chromeGlobalObserver, "chrome-document-interactive");
+    for (const win of Services.wm.getEnumerator(null)) {
+      maybeAttachAux(win);
+    }
   } catch {
     // Safe fallback outside full XPCOM container
   }
@@ -145,7 +165,7 @@ export function registerHomuraActors() {
         parent: { esModuleURI: "resource://homura/actors/HomuraPagesParent.sys.mjs" },
         child: {
           esModuleURI: "resource://homura/actors/HomuraPagesChild.sys.mjs",
-          events: { DOMWindowCreated: {}, DOMContentLoaded: {} },
+          events: { DOMWindowCreated: {}, DOMDocElementInserted: {}, DOMContentLoaded: {} },
         },
         includeChrome: true,
         allFrames: true,
@@ -1643,6 +1663,35 @@ function syncTimeTravelBadge(win) {
   }
 }
 
+const HOMURA_NEWTAB_URL = "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml";
+
+function isHomuraNewTabSpec(urlStr) {
+  if (!urlStr || typeof urlStr !== "string") return false;
+  const base = urlStr.split(/[?#]/)[0];
+  return base === HOMURA_NEWTAB_URL;
+}
+
+function installInitialNewTabBlanking(win) {
+  if (!win) return;
+  try {
+    if (Array.isArray(win.gInitialPages) && !win.gInitialPages.includes(HOMURA_NEWTAB_URL)) {
+      win.gInitialPages.push(HOMURA_NEWTAB_URL);
+    }
+    if (typeof win.isBlankPageURL === "function" && !win.__homuraBlankWrapped) {
+      const origIsBlank = win.isBlankPageURL.bind(win);
+      win.__homuraBlankWrapped = true;
+      win.isBlankPageURL = (url) => origIsBlank(url) || isHomuraNewTabSpec(url);
+    }
+    const spec = win.gBrowser?.currentURI?.spec || "";
+    if (isHomuraNewTabSpec(spec) && !win.gURLBar?.hasAttribute("usertyping")) {
+      win.gURLBar?.setURI?.({ dueToTabSwitch: false });
+      win.gIdentityHandler?.refreshIdentity?.();
+    }
+  } catch {
+    // Ignore early/teardown window edge cases
+  }
+}
+
 function installTimeTravelUrlMasking(win) {
   const doc = win?.document;
   const urlbar = win?.gURLBar;
@@ -2419,7 +2468,12 @@ function mountScorchModeChrome(win) {
 
   doc.addEventListener(
     "popupshowing",
-    () => {
+    (ev) => {
+      const target = ev?.target;
+      if (!target || target.localName === "tooltip" || target._homuraScorchLabeled) {
+        return;
+      }
+      target._homuraScorchLabeled = true;
       applyScorchModeLabels(win);
       doc.defaultView?.setTimeout?.(() => applyScorchModeLabels(win), 0);
     },
@@ -2442,6 +2496,7 @@ export const HomuraBootstrap = {
     ThemeForge.applyToWindow(win);
     ThemeForge.evaluateSchedule();
     syncHistoryAttribute(win);
+    installInitialNewTabBlanking(win);
     BurnerTabs.init(win);
     Services.prefs.setIntPref("browser.startup.page", Services.prefs.getBoolPref("homura.session.restoreNonBurner", false) ? 3 : 1);
 
@@ -2514,13 +2569,14 @@ export const HomuraBootstrap = {
 
     const onTabSelect = () => {
       const spec = win.gBrowser?.selectedBrowser?.currentURI?.spec || "";
-      if (!spec.startsWith("about:newtab")) {
+      if (!spec.startsWith("about:newtab") && !isHomuraNewTabSpec(spec)) {
         setTourSpotlight(win, null);
       }
     };
     win.gBrowser?.tabContainer?.addEventListener("TabSelect", onTabSelect);
 
-    win.HomuraRuntime = { monitor, thermal, badges, ThemeForge, BurnerTabs };
+    win.HomuraRuntime = { monitor, thermal, badges, ThemeForge, BurnerTabs, HomuraUpdater };
+    initWindowUpdaterUi(win);
     win.addEventListener(
       "unload",
       () => {

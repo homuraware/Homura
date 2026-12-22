@@ -39,6 +39,7 @@ export class TabThermalEngine {
     gBrowser.tabContainer.addEventListener("TabSelect", markActive);
     gBrowser.tabContainer.addEventListener("TabOpen", markActive);
     this._intervalId = this.win.setInterval(() => this.tick(), 15000);
+    this.tick();
   }
 
   stop() {

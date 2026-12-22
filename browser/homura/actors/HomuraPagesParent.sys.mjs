@@ -15,6 +15,7 @@ import { setTourSpotlight } from "resource://homura/HomuraBootstrap.sys.mjs";
 import {
   buildFallbackBriefing,
   buildRssFeedDescriptors,
+  cleanNewsHeadline,
   dedupeAndFilterArticles,
   extractAlternateRssFromHtml,
   extractOgImageFromHtml,
@@ -22,6 +23,7 @@ import {
   formatTemp,
   getSearchProvider,
   inferCityFromTimezone,
+  isSectionIndexHeadline,
   isSponsoredNewsItem,
   normalizeCountryName,
   normalizeNewsSourceInput,
@@ -31,7 +33,7 @@ import {
   wmoWeatherInfo,
 } from "resource://homura/shared/startpage-core.mjs";
 import { ThemeForge } from "resource://homura/ThemeForge.sys.mjs";
-import { sanitizeTheme, themeToCssVars } from "resource://homura/shared/theme-core.mjs";
+import { sanitizeTheme } from "resource://homura/shared/theme-core.mjs";
 import { HomuraUpdater } from "resource://homura/HomuraUpdater.sys.mjs";
 import { BurnerTabs } from "resource://homura/BurnerTabs.sys.mjs";
 import { TimeTravelEngine } from "resource://homura/TimeTravelEngine.sys.mjs";
@@ -79,7 +81,7 @@ function broadcastThemeToOpenPages(rawThemeJson) {
   const backdrop = Services.prefs.getStringPref("homura.startpage.backdrop", "starry-ember");
   const payload = {
     theme,
-    cssVars: themeToCssVars(theme),
+    cssVars: ThemeForge.resolveCssVars(theme),
     atmosphericMenus,
     backdrop,
   };
@@ -231,6 +233,8 @@ function parseRssArticles(xmlText, chromeWin, opts = {}) {
         source = "News";
       }
     }
+    title = cleanNewsHeadline(title, source);
+    if (!title || isSectionIndexHeadline(title, url)) continue;
     const contentEncoded =
       item.getElementsByTagName("content:encoded")[0]?.textContent ||
       item.getElementsByTagNameNS("*", "encoded")[0]?.textContent ||
@@ -604,7 +608,7 @@ export class HomuraPagesParent extends JSWindowActorParent {
         const atmPref = Services.prefs.getBoolPref("homura.ui.atmosphericMenus", true);
         return {
           theme,
-          cssVars: themeToCssVars(theme),
+          cssVars: ThemeForge.resolveCssVars(theme),
           atmosphericMenus: atmPref && Number(theme?.geometry?.glowIntensity ?? 0.25) > 0,
           backdrop: Services.prefs.getStringPref("homura.startpage.backdrop", "starry-ember"),
         };
@@ -650,9 +654,26 @@ export class HomuraPagesParent extends JSWindowActorParent {
         return Boolean(BurnerTabs.openBurnerTab(this._getChromeWindow(), "about:newtab"));
 
       case "HomuraPages:CheckUpdates": {
-        const res = await HomuraUpdater.checkNow();
-        Services.prefs.setStringPref("homura.updater.lastChecked", new Date().toLocaleString());
+        const res = await HomuraUpdater.checkNow({ trigger: "manual" });
         return res;
+      }
+
+      case "HomuraPages:GetUpdaterState": {
+        return {
+          mode: HomuraUpdater.getMode(),
+          currentVersion: HOMURA_VERSION,
+          currentGeckoBase: Services.appinfo?.version || "",
+          lastResult: HomuraUpdater.getLastResult(),
+          progress: HomuraUpdater.getProgressState(),
+        };
+      }
+
+      case "HomuraPages:ApplyUpdate": {
+        const data = message.data || {};
+        return await HomuraUpdater.downloadAndApply({
+          packageKind: data.packageKind || "auto",
+          dryRun: Boolean(data.dryRun),
+        });
       }
 
       case "HomuraPages:GetMetrics": {

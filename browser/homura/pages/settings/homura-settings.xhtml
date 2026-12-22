@@ -234,18 +234,18 @@
 
       <section class="panel" id="panel-updates">
         <h1>Updates &amp; Backup</h1>
-        <p class="subtitle">Zero background update polling. Updates run strictly when you ask.</p>
+        <p class="subtitle">Wireless GitHub releases &amp; mandatory security patches (zero telemetry or tracking).</p>
 
         <div class="card">
-          <h2>On-Demand Portable Updater</h2>
-          <p class="meta-line">Installed Build: <strong id="current-version-label">0.1.0</strong></p>
-          <p class="meta-line">Last Manual Check: <strong id="last-checked-label">Never (On-demand only)</strong></p>
+          <h2>GitHub Push Updater</h2>
+          <p class="meta-line">Installed Build: <strong id="current-version-label">0.9.0-beta.1</strong></p>
+          <p class="meta-line">Last Check: <strong id="last-checked-label">Never</strong></p>
           <label class="field">
             <span>Update Policy</span>
             <select data-pref="updates.mode">
-              <option value="manual">Manual Only — Never check automatically (Recommended)</option>
-              <option value="notify_on_check">Show Release Notes Only When Checked</option>
-              <option value="offline">Completely Offline (Disable update button)</option>
+              <option value="security_auto">Security Mandatory + 1-Click Feature Upgrades (Recommended)</option>
+              <option value="manual">Manual Only for Features (Mandatory Security Patches Active)</option>
+              <option value="offline">Completely Offline (Disable GitHub update checks)</option>
             </select>
           </label>
           <div class="actions-row">
@@ -253,6 +253,21 @@
             <button type="button" id="replay-welcome-btn" class="ghost-btn">Launch Welcome Tour</button>
           </div>
           <p id="update-status-msg" class="status-msg"></p>
+          <div id="update-details-box" class="update-details-box" hidden="hidden">
+            <div class="update-details-head">
+              <span id="update-kind-badge" class="update-badge">Update Ready</span>
+              <strong id="update-release-title"></strong>
+            </div>
+            <p id="update-release-notes" class="update-release-notes"></p>
+            <div id="update-progress-wrap" class="update-progress-wrap" hidden="hidden">
+              <div class="update-progress-track"><div id="update-progress-fill" class="update-progress-fill"></div></div>
+              <span id="update-progress-msg" class="update-progress-msg"></span>
+            </div>
+            <div class="actions-row">
+              <button type="button" id="apply-update-btn" class="flame-btn">Download &amp; Apply Update</button>
+              <a id="update-release-link" class="ghost-btn" href="#" target="_blank" rel="noopener" hidden="hidden">View on GitHub</a>
+            </div>
+          </div>
         </div>
 
         <div class="card">
@@ -304,7 +319,7 @@
 
         <div class="card">
           <h2>Social &amp; YouTube Video Grabber (Best MP4)</h2>
-          <label class="toggle"><span>Show &ldquo;Download Best Quality Video&rdquo; on Right-Click (YouTube &amp; Socials Only)</span><input type="checkbox" data-pref="updates.videoGrabberEnabled" /></label>
+          <label class="toggle"><span>Show &#8220;Download Best Quality Video&#8221; on Right-Click (YouTube &amp; Socials Only)</span><input type="checkbox" data-pref="updates.videoGrabberEnabled" /></label>
           <label class="field">
             <span>Preferred Video Quality &amp; Format</span>
             <select data-pref="updates.videoGrabberQuality">

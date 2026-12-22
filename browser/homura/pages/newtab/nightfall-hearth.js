@@ -520,9 +520,11 @@ function renderLocalBriefing(data) {
       const tagEl = document.createElement("span");
       tagEl.className = "news-feed-badge";
       tagEl.textContent = art.feedTag;
+      tagEl.title = art.feedTag;
       meta.appendChild(tagEl);
     }
     const timeEl = document.createElement("span");
+    timeEl.className = "news-time";
     timeEl.textContent = art.publishedAgo || "";
     meta.appendChild(timeEl);
 
@@ -936,7 +938,7 @@ function saveTourSettingsDraft() {
   const chosenSleep = sleepMap[profile] || sleepMap.balanced;
   const cleanPrompts = document.getElementById("tour-clean-prompts")?.checked !== false;
 
-  tourSettingsDraft.updates.mode = document.getElementById("tour-update-mode")?.value || "manual";
+  tourSettingsDraft.updates.mode = document.getElementById("tour-update-mode")?.value || "security_auto";
   tourSettingsDraft.updates.defaultSearch = selectedTourSearchEngine || "Startpage";
   tourSettingsDraft.performance.ramBadgeEnabled = document.getElementById("tour-ram-badge")?.checked !== false;
   tourSettingsDraft.performance.streamingShield = document.getElementById("tour-streaming-shield")?.checked !== false;
@@ -1044,7 +1046,7 @@ async function openWelcomeTour() {
     if (el) el.checked = Boolean(checked);
   };
 
-  setVal("tour-update-mode", tourSettingsDraft.updates?.mode || "manual");
+  setVal("tour-update-mode", tourSettingsDraft.updates?.mode || "security_auto");
   setChk("tour-ram-badge", tourSettingsDraft.performance?.ramBadgeEnabled !== false);
   setChk("tour-streaming-shield", tourSettingsDraft.performance?.streamingShield !== false);
   setChk("tour-restore-session", Boolean(tourSettingsDraft.performance?.restoreNonBurnerSession));

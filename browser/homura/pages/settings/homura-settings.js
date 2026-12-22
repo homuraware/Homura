@@ -2,6 +2,7 @@ import { HomuraBridge } from "../shared/homura-ui-bridge.js";
 import { THEME_PRESETS, themeToCssVars } from "../../shared/theme-core.mjs";
 import { ENGINE_INTERNALS_GROUPS } from "../../shared/internals-core.mjs";
 import { ERA_PRESETS } from "../../shared/time-travel-core.mjs";
+import { formatBytesCompact } from "../../shared/updater-core.mjs";
 import {
   DEFAULT_PINNED_TOOLBAR_BUTTONS,
   parsePinnedToolbarButtons,
@@ -243,13 +244,50 @@ function bindEvents() {
   document.getElementById("manual-update-btn")?.addEventListener("click", async () => {
     if (settings.updates.mode === "offline") return;
     const statusEl = document.getElementById("update-status-msg");
-    statusEl.textContent = "Checking release manifest on-demand…";
+    statusEl.textContent = "Checking GitHub releases…";
     const res = await HomuraBridge.checkUpdatesNow();
     const stamp = new Date().toLocaleString();
     settings.updates.lastChecked = `${stamp} (${res.status})`;
     HomuraBridge.saveSettings(settings);
     syncUI();
     statusEl.textContent = res.message;
+    renderUpdateResult(res);
+  });
+
+  document.getElementById("apply-update-btn")?.addEventListener("click", async () => {
+    const applyBtn = document.getElementById("apply-update-btn");
+    const progWrap = document.getElementById("update-progress-wrap");
+    const progFill = document.getElementById("update-progress-fill");
+    const progMsg = document.getElementById("update-progress-msg");
+    if (!applyBtn || !progWrap) return;
+
+    applyBtn.disabled = true;
+    applyBtn.textContent = "Installing Update…";
+    progWrap.hidden = false;
+    progFill.style.width = "6%";
+    progMsg.textContent = "Downloading & verifying SHA-256 package…";
+
+    let active = true;
+    const pollId = window.setInterval(async () => {
+      if (!active) return;
+      const st = await HomuraBridge.getUpdaterStateAsync();
+      if (st?.progress) {
+        progFill.style.width = `${Math.max(4, Math.min(100, Number(st.progress.pct || 0)))}%`;
+        if (st.progress.message) progMsg.textContent = st.progress.message;
+      }
+    }, 250);
+
+    const res = await HomuraBridge.applyUpdateAsync({ packageKind: "auto" });
+    active = false;
+    window.clearInterval(pollId);
+    if (!res?.ok) {
+      progMsg.textContent = res?.error || "Update installation failed.";
+      applyBtn.disabled = false;
+      applyBtn.textContent = "Retry Download & Apply";
+    } else {
+      progFill.style.width = "100%";
+      progMsg.textContent = "Update staged! Restarting Homura…";
+    }
   });
 
   document.getElementById("reset-exceptions-btn")?.addEventListener("click", async () => {
@@ -428,9 +466,55 @@ function renderVideoGrabberState(state, customMsg = "") {
   }
 }
 
+function renderUpdateResult(res) {
+  const box = document.getElementById("update-details-box");
+  const badge = document.getElementById("update-kind-badge");
+  const title = document.getElementById("update-release-title");
+  const notes = document.getElementById("update-release-notes");
+  const applyBtn = document.getElementById("apply-update-btn");
+  const linkEl = document.getElementById("update-release-link");
+  if (!box || !badge || !title || !notes || !applyBtn) return;
+
+  if (!res?.updateAvailable) {
+    box.hidden = true;
+    return;
+  }
+
+  box.hidden = false;
+  badge.classList.toggle("is-security", Boolean(res.mandatorySecurity));
+  badge.textContent = res.mandatorySecurity ? "Mandatory Security Patch" : "Feature Release";
+
+  const pkg = res.selectedPackage;
+  const pkgInfo = pkg ? ` · ${pkg.kind === "hotfix" ? "UI Hotfix" : "Full Release"} (${formatBytesCompact(pkg.size)})` : "";
+  title.textContent = `${res.releaseTitle || res.latestVersion}${pkgInfo}`;
+  notes.textContent = res.securityAdvisory || res.releaseNotes || "Includes updates pushed from GitHub.";
+
+  if (pkg?.url) {
+    applyBtn.hidden = false;
+    applyBtn.disabled = false;
+    applyBtn.textContent = res.mandatorySecurity
+      ? "Download & Apply Security Update"
+      : `Download & Apply (${formatBytesCompact(pkg.size)})`;
+  } else {
+    applyBtn.hidden = true;
+  }
+
+  if (linkEl && res.downloadUrl) {
+    linkEl.href = res.downloadUrl;
+    linkEl.hidden = false;
+  } else if (linkEl) {
+    linkEl.hidden = true;
+  }
+}
+
 HomuraBridge.loadSettingsAsync().then((loaded) => {
   settings = loaded;
   syncUI();
+});
+HomuraBridge.getUpdaterStateAsync().then((st) => {
+  if (st?.lastResult) {
+    renderUpdateResult(st.lastResult);
+  }
 });
 if (window.location.hash === "#appearance" || window.location.hash === "#updates") {
   const targetTab = window.location.hash.slice(1);

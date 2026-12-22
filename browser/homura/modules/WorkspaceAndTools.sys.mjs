@@ -1322,6 +1322,9 @@ export function registerThemeExtensionGuard() {
 
     AddonManager.addAddonListener({
       onInstalled(addon) {
+        if (!addon || addon.isBuiltin || addon.locationName === "app-builtin") {
+          return;
+        }
         const conflict = inspectAddonConflict(addon);
         if (!conflict) return;
         neutralizeEnabledConflict(addon);

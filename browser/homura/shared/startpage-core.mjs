@@ -469,6 +469,9 @@ export function dedupeAndFilterArticles(articles, options = {}) {
 
   for (const item of Array.isArray(articles) ? articles : []) {
     if (!item || !item.title || !item.url) continue;
+    const cleanedTitle = cleanNewsHeadline(item.title, item.source);
+    if (!cleanedTitle) continue;
+    if (isSectionIndexHeadline(cleanedTitle, item.url)) continue;
     if (requireThumbnails && !sanitizeImageUrl(item.imageUrl)) continue;
     if (isSponsoredNewsItem(item)) continue;
 
@@ -494,7 +497,7 @@ export function dedupeAndFilterArticles(articles, options = {}) {
       continue;
     }
 
-    const titleStem = String(item.title)
+    const titleStem = String(cleanedTitle)
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, " ")
       .trim()
@@ -504,7 +507,7 @@ export function dedupeAndFilterArticles(articles, options = {}) {
     }
     seenUrls.add(urlKey);
     if (titleStem.length >= 18) seenTitles.add(titleStem);
-    kept.push(item);
+    kept.push(cleanedTitle === item.title ? item : { ...item, title: cleanedTitle });
   }
 
   kept.sort((a, b) => (Number(b.pubDateMs) || 0) - (Number(a.pubDateMs) || 0));
@@ -535,6 +538,58 @@ export function isSponsoredNewsItem(item) {
 }
 
 /**
+ * Strip duplicate trailing publisher suffixes ("Headline | Publisher" -> "Headline")
+ * when the card metadata already renders the publisher badge cleanly above.
+ */
+export function cleanNewsHeadline(rawTitle, source = "") {
+  let title = String(rawTitle || "").replace(/\s+/g, " ").trim();
+  if (!title) return "";
+  const src = String(source || "").replace(/\s+/g, " ").trim();
+  if (src) {
+    const srcLower = src.toLowerCase();
+    for (const sep of [" | ", " — ", " – ", " - "]) {
+      const idx = title.lastIndexOf(sep);
+      if (idx > 14) {
+        const tail = title.slice(idx + sep.length).trim();
+        const tailLower = tail.toLowerCase();
+        if (tailLower === srcLower || tailLower.includes(srcLower) || srcLower.includes(tailLower)) {
+          title = title.slice(0, idx).trim();
+          break;
+        }
+      }
+    }
+  }
+  return title;
+}
+
+/**
+ * Detect generic RSS section landing/index pages ("Canada News", "US & Canada News",
+ * "Canada News Stories, Updates and/ad Headlines | Sun") that are not real stories.
+ */
+export function isSectionIndexHeadline(rawTitle, url = "") {
+  const title = String(rawTitle || "").replace(/\s+/g, " ").trim();
+  if (!title) return true;
+  if (/\b(?:news\s+)?stories,\s*updates\s+(?:and|ad)\s+headlines\b/i.test(title)) {
+    return true;
+  }
+  if (/^(?:(?:us|u\.s\.|canada|world|local|national|regional|top|latest|breaking|newfoundland(?:\s*(?:&|and)\s*labrador)?)\s*(?:&\s*(?:canada|world)\s*)?)+(?:news|headlines|top stories)(?:\s*[|\-–—:]\s*[^|]{1,40})?$/i.test(title)) {
+    return true;
+  }
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      const pathClean = parsed.pathname.replace(/\/+$/, "").toLowerCase();
+      if ((!pathClean || /^\/(?:news|canada|world|local|politics|sports|business)$/.test(pathClean)) && title.split(/\s+/).length <= 4) {
+        return true;
+      }
+    } catch {
+      // ignore invalid URL
+    }
+  }
+  return false;
+}
+
+/**
  * Unwrap tracking/click-redirect wrapper links from RSS feeds into direct target URLs.
  */
 export function unwrapNewsRedirectUrl(rawUrl) {
@@ -555,7 +610,9 @@ export function unwrapNewsRedirectUrl(rawUrl) {
 export function formatRelativeTime(pubDateStr, nowMs = Date.now()) {
   const ts = Date.parse(pubDateStr || "");
   if (!Number.isFinite(ts)) return "Recent";
-  const diffMin = Math.max(1, Math.round((nowMs - ts) / 60000));
+  const elapsedMs = nowMs - ts;
+  if (elapsedMs < 60000) return "Just now";
+  const diffMin = Math.round(elapsedMs / 60000);
   if (diffMin < 60) return `${diffMin}m ago`;
   const diffHr = Math.round(diffMin / 60);
   if (diffHr < 24) return `${diffHr}h ago`;

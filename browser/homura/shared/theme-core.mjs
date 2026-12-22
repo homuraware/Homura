@@ -325,6 +325,74 @@ export const THEME_PRESETS = Object.freeze({
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 
+function hexToRgb(hex) {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+}
+
+function relativeLuminance(hex) {
+  if (!HEX_COLOR_RE.test(hex)) return 0;
+  const [r, g, b] = hexToRgb(hex).map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(hexA, hexB) {
+  const lumA = relativeLuminance(hexA);
+  const lumB = relativeLuminance(hexB);
+  const bright = Math.max(lumA, lumB);
+  const dark = Math.min(lumA, lumB);
+  return (bright + 0.05) / (dark + 0.05);
+}
+
+function mixHex(hexA, hexB, weightA) {
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  const w = Math.max(0, Math.min(1, weightA));
+  return (
+    "#" +
+    a
+      .map((ch, idx) => Math.round(ch * w + b[idx] * (1 - w)).toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
+
+/**
+ * Derive AA-accessible primary button background, hover fill, and foreground
+ * ink tokens from any theme's flame accent palette.
+ */
+function resolvePrimaryButtonTokens(primaryHex, crimsonHex, voidHex) {
+  const p = cleanHex(primaryHex, "#EA582A");
+  const c = cleanHex(crimsonHex, "#C23B4E");
+  const v = cleanHex(voidHex, "#0F0E13");
+  const lum = relativeLuminance(p);
+  if (lum >= 0.25 && contrastRatio(p, v) >= 4.7) {
+    return {
+      bg: p,
+      hover: mixHex(p, "#FFFFFF", 0.82),
+      fg: v,
+    };
+  }
+  const shadeTarget = mixHex(c, v, 0.7);
+  let bg = p;
+  for (let pct = 100; pct >= 15; pct -= 5) {
+    const candidate = mixHex(p, shadeTarget, pct / 100);
+    if (contrastRatio(candidate, "#FFFFFF") >= 4.7) {
+      bg = candidate;
+      break;
+    }
+  }
+  if (contrastRatio(bg, "#FFFFFF") < 4.5 && contrastRatio(p, v) > contrastRatio(bg, "#FFFFFF")) {
+    return { bg: p, hover: mixHex(p, "#FFFFFF", 0.84), fg: v };
+  }
+  return {
+    bg,
+    hover: mixHex(bg, c, 0.65),
+    fg: "#FFFFFF",
+  };
+}
+
 function cleanHex(value, fallback) {
   return typeof value === "string" && HEX_COLOR_RE.test(value.trim()) ? value.trim() : fallback;
 }
@@ -434,11 +502,9 @@ export function sanitizeTheme(raw) {
 }
 
 function buildMenuAtmosphereUrl(t, variant = "compact") {
-  const scene = resolveSceneStyle(t);
-  const animate = scene !== "nightfall-default" && Number(t.geometry.glowIntensity || 0) > 0;
   const svg = buildSceneSvgString(t, {
     variant: variant === "full" ? "menu-full" : "menu-compact",
-    animate,
+    animate: false,
     idPrefix: variant === "full" ? "mf-" : "mc-",
   });
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
@@ -454,6 +520,11 @@ export function themeToCssVars(rawTheme) {
   const bgGradient = t.gradient.enabled
     ? `linear-gradient(${t.gradient.angleDeg}deg, ${t.gradient.start}, ${t.gradient.mid} 55%, ${t.gradient.end})`
     : t.colors.bgVoid;
+  const primaryBtn = resolvePrimaryButtonTokens(
+    t.colors.flamePrimary,
+    t.colors.flameCrimson,
+    t.colors.bgVoid
+  );
 
   return {
     "--homura-bg-void": t.colors.bgVoid,
@@ -463,6 +534,9 @@ export function themeToCssVars(rawTheme) {
     "--homura-flame-primary": t.colors.flamePrimary,
     "--homura-flame-secondary": t.colors.flameSecondary,
     "--homura-flame-crimson": t.colors.flameCrimson,
+    "--homura-primary-btn-bg": primaryBtn.bg,
+    "--homura-primary-btn-hover": primaryBtn.hover,
+    "--homura-primary-btn-fg": primaryBtn.fg,
     "--homura-border-subtle": t.colors.borderSubtle,
     "--homura-text-primary": t.colors.textPrimary,
     "--homura-text-muted": t.colors.textMuted,

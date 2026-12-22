@@ -1,0 +1,31 @@
+{
+    "schema":  1,
+    "version":  "0.9.0-beta.1",
+    "geckoVersion":  "140.17.1",
+    "title":  "Homura v0.9.0-beta.1",
+    "channel":  "beta",
+    "mandatorySecurity":  false,
+    "minSafeVersion":  "",
+    "securityAdvisory":  "",
+    "releaseNotes":  "Homura 0.9.0-beta.1 wireless update package.",
+    "publishedAt":  "2026-12-22T02:49:00.4398494Z",
+    "htmlUrl":  "https://github.com/homuraware/Homura/releases/tag/v0.9.0-beta.1",
+    "packages":  {
+                     "hotfix":  {
+                                    "name":  "Homura-Hotfix-win64.zip",
+                                    "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.0-beta.1/Homura-Hotfix-win64.zip",
+                                    "sha256":  "aa3871eda06bf92b004f2993cb0ccb0092e47ec481a95956d042e0479af05c05",
+                                    "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.0-beta.1/Homura-Hotfix-win64.zip.sha256",
+                                    "size":  24317337,
+                                    "requiresBaseVersion":  "140.17.1",
+                                    "minCompatibleVersion":  ""
+                                },
+                     "full":  {
+                                  "name":  "Homura-Portable-win64.zip",
+                                  "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.0-beta.1/Homura-Portable-win64.zip",
+                                  "sha256":  "823b93dcbf68848870cddcbad3357197d695dabcd5d07f8d40d12f5a98505a3f",
+                                  "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.0-beta.1/Homura-Portable-win64.zip.sha256",
+                                  "size":  104149792
+                              }
+                 }
+}

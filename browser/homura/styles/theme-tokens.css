@@ -27,6 +27,9 @@
   --homura-glass-border: color-mix(in srgb, var(--homura-flame-secondary) 22%, rgba(255, 255, 255, 0.14));
   --homura-glass-row: color-mix(in srgb, var(--homura-bg-void) 68%, transparent);
   --homura-accent-text: color-mix(in srgb, var(--homura-flame-secondary) 72%, var(--homura-text-primary));
+  --homura-primary-btn-bg: #c44731;
+  --homura-primary-btn-hover: #c3433b;
+  --homura-primary-btn-fg: #ffffff;
   --homura-chrome-image: none;
   --homura-newtab-image: none;
   --homura-chrome-image-opacity: 0.48;

@@ -83,34 +83,13 @@ body[data-backdrop="minimal"] path {
   50% { opacity: 0.86; }
 }
 
-body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-aurora-sway {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: homuraForgeAuroraSway 15s ease-in-out infinite;
-}
-
-body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-corona-group {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: homuraForgeCoronaPulse 11s ease-in-out infinite;
-}
-
-body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-breathe-glow {
-  animation: homuraForgeGlowBreathe 8.5s ease-in-out infinite;
-}
-
-body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-drift-slow {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: homuraForgeSlowDrift 18s ease-in-out infinite;
-}
-
-body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-twinkle-a {
-  animation: homuraForgeStarTwinkle 7.5s ease-in-out infinite;
-}
-
+body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-aurora-sway,
+body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-corona-group,
+body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-breathe-glow,
+body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-drift-slow,
+body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-twinkle-a,
 body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-twinkle-b {
-  animation: homuraForgeStarTwinkle 11s ease-in-out 2.4s infinite;
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

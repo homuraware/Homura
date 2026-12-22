@@ -476,7 +476,7 @@
     gap: 8px;
     padding: 11px 13px;
     background-color: var(--homura-bg-surface);
-    background-image: var(--homura-menu-bg-compact);
+    background-image: var(--homura-chrome-image), var(--homura-menu-bg-compact);
     background-size: cover;
     background-position: center;
     color: var(--homura-text-primary);
@@ -780,7 +780,7 @@
     padding: 12px 13px;
     border-radius: 14px;
     background-color: var(--homura-bg-surface);
-    background-image: var(--homura-menu-bg-compact);
+    background-image: var(--homura-chrome-image), var(--homura-menu-bg-compact);
     background-size: cover;
     background-position: center;
     border: 1px solid var(--homura-glass-border);
@@ -1262,6 +1262,11 @@
     color: var(--homura-text-primary) !important;
   }
 
+  menupopup:not(#ContentSelectDropdown > menupopup) {
+    appearance: none !important;
+    -moz-default-appearance: none !important;
+  }
+
   menupopup,
   panel {
     --panel-background: var(--homura-bg-surface) !important;
@@ -1286,24 +1291,29 @@
     #widget-overflow,
     #customizationui-widget-panel,
     #BMB_bookmarksPopup,
-    panel[type="arrow"]
-  )::part(content),
-  :root[homura-atmospheric-menus="on"] #appMenu-multiView,
-  :root[homura-atmospheric-menus="on"] panelmultiview,
-  :root[homura-atmospheric-menus="on"] #contentAreaContextMenu,
-  :root[homura-atmospheric-menus="on"] #tabContextMenu {
+    panel[type="arrow"],
+    menupopup:not(#ContentSelectDropdown > menupopup)
+  )::part(content) {
     background-color: var(--homura-bg-surface) !important;
-    background-image: var(--homura-menu-bg-compact) !important;
+    background-image: var(--homura-chrome-image), var(--homura-menu-bg-compact) !important;
     background-size: cover !important;
     background-position: center !important;
   }
 
-  /* Keep subviews (e.g. More Tools, Bookmarks, History, Downloads) transparent over panelmultiview artwork */
+  /* Keep multi-view containers and subviews transparent over ::part(content) artwork so SVG paints only once */
   :root[homura-atmospheric-menus="on"] :is(
+    #appMenu-multiView,
+    panelmultiview,
     panelmultiview panelview,
     panelmultiview .panel-viewcontainer,
     panelmultiview .panel-viewstack,
-    #appMenu-popup .panel-subview-body
+    #appMenu-popup .panel-subview-body,
+    #downloadsPanel-mainView,
+    #downloadsListBox,
+    #downloadsFooter,
+    #unified-extensions-view,
+    menupopup .menupopup-arrowscrollbox,
+    menupopup .menupopup-arrowscrollbox::part(scrollbox)
   ) {
     background-color: transparent !important;
     background-image: none !important;
@@ -1316,6 +1326,15 @@
     background-color: var(--homura-tint-subtle) !important;
     color: var(--homura-text-primary) !important;
     border-radius: 7px !important;
+  }
+
+  /* Instant hover response inside menus & panels (avoids multi-tile transition & Style/DisplayList cascades) */
+  #appMenu-popup :not(.panel-viewcontainer, .panel-viewstack),
+  #appMenu-popup :not(.panel-viewcontainer, .panel-viewstack)::before,
+  #appMenu-popup :not(.panel-viewcontainer, .panel-viewstack)::after,
+  panel[type="arrow"] .subviewbutton,
+  menupopup:not(#ContentSelectDropdown > menupopup) :is(menuitem, menu) {
+    transition: none !important;
   }
 
   /* Print Preview Overlay & Customize Toolbar Stage */
@@ -1399,7 +1418,8 @@
     background: var(--homura-tint-subtle) !important;
     color: var(--homura-text-primary) !important;
     border-radius: 999px !important;
-    animation: homura-spotlight-pulse 1.6s ease-in-out infinite !important;
+    box-shadow: 0 0 0 2px var(--homura-flame-secondary), 0 0 0 5px var(--homura-tint-strong), 0 0 16px var(--homura-accent-border);
+    animation: homura-spotlight-pulse 1.1s ease-in-out 3 !important;
   }
 
   #urlbar.homura-tour-spotlight,
@@ -1414,7 +1434,7 @@
     padding: 10px 13px;
     border-radius: 12px;
     background-color: var(--homura-bg-surface);
-    background-image: var(--homura-menu-bg-compact);
+    background-image: var(--homura-chrome-image), var(--homura-menu-bg-compact);
     background-size: cover;
     background-position: center;
     color: var(--homura-text-primary);
@@ -1827,6 +1847,7 @@
     cursor: pointer;
     overflow: hidden;
     box-sizing: border-box;
+    transition: none;
   }
 
   .homura-menu-tile:hover {
@@ -2188,12 +2209,16 @@
   :root[homura-atmospheric-menus="flat"] #urlbarView,
   :root[homura-atmospheric-menus="flat"] #homura-split-controls,
   :root[homura-atmospheric-menus="flat"] panel[type="arrow"]::part(content),
+  :root[homura-atmospheric-menus="flat"] menupopup:not(#ContentSelectDropdown > menupopup)::part(content),
   :root[homura-atmospheric-menus="flat"] panelmultiview,
   :root[homura-atmospheric-menus="flat"] #appMenu-popup::part(content),
   :root[homura-atmospheric-menus="flat"] #appMenu-multiView,
   :root[homura-atmospheric-menus="flat"] #appMenu-mainView,
   :root[homura-atmospheric-menus="flat"] #contentAreaContextMenu,
-  :root[homura-atmospheric-menus="flat"] #tabContextMenu {
+  :root[homura-atmospheric-menus="flat"] #tabContextMenu,
+  :root[homura-atmospheric-menus="flat"] #placesContext,
+  :root[homura-atmospheric-menus="flat"] #toolbar-context-menu,
+  :root[homura-atmospheric-menus="flat"] #bookmarksMenuPopup {
     background-image: none !important;
     background-color: var(--homura-bg-surface) !important;
   }
@@ -2320,7 +2345,8 @@
   }
 
   /* Theme & Appearance Add-on Compatibility Conflict Modal */
-  #homura-theme-conflict-overlay {
+  #homura-theme-conflict-overlay,
+  .homura-conflict-overlay {
     position: fixed;
     inset: 0;
     z-index: 10050;
@@ -2332,7 +2358,8 @@
     backdrop-filter: blur(8px);
   }
 
-  #homura-theme-conflict-card {
+  #homura-theme-conflict-card,
+  .homura-conflict-card {
     width: min(460px, 100%);
     padding: 20px 22px;
     border-radius: 16px;
@@ -2452,6 +2479,155 @@
     border: 1px solid transparent;
     background: linear-gradient(135deg, var(--homura-flame-primary), var(--homura-flame-secondary));
     color: #ffffff;
+  }
+
+  /* Push Updater Security Modal, Persistent Security Strip & Feature Update Toast */
+  .homura-security-modal-icon {
+    background: rgba(225, 29, 72, 0.2) !important;
+  }
+
+  .homura-security-modal-icon svg {
+    stroke: #fb7185 !important;
+  }
+
+  .homura-security-pill {
+    background: rgba(225, 29, 72, 0.16) !important;
+    border-color: rgba(244, 63, 94, 0.42) !important;
+    color: #fecdd3 !important;
+  }
+
+  .homura-security-apply-btn {
+    background: linear-gradient(135deg, #e11d48, #ea582a) !important;
+  }
+
+  .homura-security-update-strip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 6px 14px;
+    background: linear-gradient(90deg, rgba(159, 18, 57, 0.94), rgba(194, 65, 12, 0.92));
+    border-bottom: 1px solid rgba(254, 205, 211, 0.28);
+    color: #fff5f7;
+    font-size: 12.5px;
+    font-weight: 600;
+    z-index: 90;
+  }
+
+  .homura-security-update-strip[hidden] {
+    display: none !important;
+  }
+
+  .homura-security-update-strip svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+
+  .homura-security-strip-btn {
+    padding: 3px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.36);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .homura-security-strip-btn:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  .homura-update-toast {
+    position: fixed;
+    top: auto !important;
+    right: 18px;
+    bottom: 18px;
+    width: 360px;
+    max-width: calc(100vw - 36px);
+    height: auto !important;
+    padding: 14px 16px;
+    border-radius: 14px !important;
+    background-color: var(--homura-bg-surface, #17151c) !important;
+    background-image: var(--homura-chrome-image), var(--homura-menu-bg-compact) !important;
+    background-size: cover !important;
+    background-position: center !important;
+    backdrop-filter: blur(18px) !important;
+    z-index: 9998;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border: 1px solid var(--homura-glass-border) !important;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.56);
+  }
+
+  .homura-update-toast-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    color: var(--homura-text-primary);
+  }
+
+  .homura-update-toast-pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--homura-flame-primary) 24%, transparent);
+    border: 1px solid color-mix(in srgb, var(--homura-flame-primary) 48%, transparent);
+    color: var(--homura-flame-secondary);
+  }
+
+  .homura-update-toast-msg {
+    margin: 0;
+    font-size: 12.2px;
+    line-height: 1.45;
+    color: var(--homura-text-muted);
+  }
+
+  .homura-update-toast-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .homura-updater-progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .homura-updater-progress-wrap[hidden] {
+    display: none !important;
+  }
+
+  .homura-updater-progress-track {
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+  }
+
+  .homura-updater-progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--homura-flame-primary), var(--homura-flame-secondary));
+    transition: width 120ms ease-out;
+  }
+
+  .homura-updater-progress-msg {
+    font-size: 11.5px;
+    color: var(--homura-text-muted);
+  }
+
+  .homura-updater-progress-msg.is-error {
+    color: #fda4af;
   }
 }
 
@@ -2644,34 +2820,13 @@
     }
   }
 
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-addons-backdrop .scene-aurora-sway {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: homuraAddonsAuroraSway 15s ease-in-out infinite;
-  }
-
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-addons-backdrop .scene-corona-group {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: homuraAddonsCoronaPulse 11s ease-in-out infinite;
-  }
-
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-addons-backdrop .scene-breathe-glow {
-    animation: homuraAddonsGlowBreathe 8.5s ease-in-out infinite;
-  }
-
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-addons-backdrop .scene-drift-slow {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: homuraAddonsSlowDrift 18s ease-in-out infinite;
-  }
-
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-addons-backdrop .scene-twinkle-a {
-    animation: homuraAddonsStarTwinkle 7.5s ease-in-out infinite;
-  }
-
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-addons-backdrop .scene-aurora-sway,
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-addons-backdrop .scene-corona-group,
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-addons-backdrop .scene-breathe-glow,
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-addons-backdrop .scene-drift-slow,
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-addons-backdrop .scene-twinkle-a,
   body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-addons-backdrop .scene-twinkle-b {
-    animation: homuraAddonsStarTwinkle 11s ease-in-out 2.4s infinite;
+    animation: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -2695,6 +2850,36 @@
     background: color-mix(in srgb, var(--homura-bg-surface) 58%, transparent) !important;
     backdrop-filter: blur(18px) !important;
     border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+
+  #homura-addons-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 20px 16px 14px 18px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--homura-glass-border) 70%, transparent);
+  }
+
+  .homura-addons-brand-logo {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--homura-flame-primary) 50%, transparent));
+  }
+
+  .homura-addons-brand-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .homura-addons-brand-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--homura-text-primary);
   }
 
   #content,
@@ -2995,14 +3180,14 @@
   window#places {
     --organizer-color: var(--homura-text-primary) !important;
     --organizer-deemphasized-color: var(--homura-text-muted) !important;
-    --organizer-toolbar-background: color-mix(in srgb, var(--homura-bg-void) 66%, transparent) !important;
-    --organizer-pane-background: color-mix(in srgb, var(--homura-bg-surface) 62%, transparent) !important;
-    --organizer-content-background: color-mix(in srgb, var(--homura-bg-void) 54%, transparent) !important;
+    --organizer-toolbar-background: color-mix(in srgb, var(--homura-bg-void) 54%, transparent) !important;
+    --organizer-pane-background: color-mix(in srgb, var(--homura-bg-surface) 44%, transparent) !important;
+    --organizer-content-background: color-mix(in srgb, var(--homura-bg-void) 34%, transparent) !important;
     --organizer-hover-background: var(--homura-tint-subtle) !important;
     --organizer-hover-color: var(--homura-text-primary) !important;
-    --organizer-selected-background: color-mix(in srgb, var(--homura-flame-primary) 24%, rgba(16, 14, 22, 0.82)) !important;
+    --organizer-selected-background: color-mix(in srgb, var(--homura-flame-primary) 24%, rgba(16, 14, 22, 0.78)) !important;
     --organizer-selected-color: var(--homura-text-primary) !important;
-    --organizer-focus-selected-background: color-mix(in srgb, var(--homura-flame-primary) 34%, rgba(16, 14, 22, 0.86)) !important;
+    --organizer-focus-selected-background: color-mix(in srgb, var(--homura-flame-primary) 34%, rgba(16, 14, 22, 0.82)) !important;
     --organizer-focus-selected-color: var(--homura-text-primary) !important;
     --organizer-outline-color: var(--homura-flame-primary) !important;
     --organizer-border-color: var(--homura-glass-border) !important;
@@ -3015,7 +3200,7 @@
 
   window#places {
     background-color: var(--homura-bg-void) !important;
-    background-image: var(--homura-menu-bg-full) !important;
+    background-image: var(--homura-chrome-image), var(--homura-menu-bg-full) !important;
     background-size: cover !important;
     background-position: center !important;
     color: var(--homura-text-primary) !important;
@@ -3024,6 +3209,14 @@
 
   :root[homura-atmospheric-menus="flat"] window#places {
     background-image: none !important;
+  }
+
+  window#places tree {
+    background-color: transparent !important;
+  }
+
+  window#places #downloadsListBox richlistitem:not([selected]) {
+    background-color: transparent !important;
   }
 
   #placesToolbar {
@@ -3096,12 +3289,18 @@
   }
 
   #placesMenu menupopup,
-  #placesContext {
+  #placesContext,
+  #placesMenu menupopup::part(content),
+  #placesContext::part(content) {
+    appearance: none !important;
+    -moz-default-appearance: none !important;
     --panel-background: var(--homura-bg-surface) !important;
     --panel-color: var(--homura-text-primary) !important;
     --panel-border-color: var(--homura-glass-border) !important;
-    background-image: var(--homura-menu-bg-compact) !important;
+    background-color: var(--homura-bg-surface) !important;
+    background-image: var(--homura-chrome-image), var(--homura-menu-bg-compact) !important;
     background-size: cover !important;
+    background-position: center !important;
   }
 
   #placesMenu menupopup menuitem[_moz-menuactive="true"],
@@ -3127,21 +3326,24 @@
     --color-accent-primary-hover: var(--homura-flame-secondary) !important;
     --color-accent-primary-active: var(--homura-flame-crimson) !important;
     --focus-outline-color: var(--homura-flame-primary) !important;
-    --button-background-color-primary: var(--homura-flame-primary) !important;
-    --button-background-color-primary-hover: var(--homura-flame-secondary) !important;
-    --button-text-color-primary: #ffffff !important;
-    --button-background-color: rgba(255, 255, 255, 0.08) !important;
+    --button-background-color-primary: var(--homura-primary-btn-bg, var(--homura-flame-primary)) !important;
+    --button-background-color-primary-hover: var(--homura-primary-btn-hover, var(--homura-flame-secondary)) !important;
+    --button-background-color-primary-active: var(--homura-primary-btn-bg, var(--homura-flame-primary)) !important;
+    --button-text-color-primary: var(--homura-primary-btn-fg, #ffffff) !important;
+    --button-background-color: color-mix(in srgb, var(--homura-bg-elevated) 78%, transparent) !important;
     --button-background-color-hover: var(--homura-tint-subtle) !important;
     --button-text-color: var(--homura-text-primary) !important;
     --border-color-deemphasized: var(--homura-glass-border) !important;
     --link-color: var(--homura-flame-secondary) !important;
+    --link-color-hover: var(--homura-flame-primary) !important;
     --in-content-page-background: transparent !important;
     --in-content-page-color: var(--homura-text-primary) !important;
-    --in-content-box-background: color-mix(in srgb, var(--homura-bg-surface) 76%, transparent) !important;
+    --in-content-box-background: color-mix(in srgb, var(--homura-bg-surface) 74%, transparent) !important;
+    --in-content-box-info-background: color-mix(in srgb, var(--homura-bg-elevated) 72%, transparent) !important;
     --in-content-box-border-color: var(--homura-glass-border) !important;
-    --in-content-primary-button-background: var(--homura-flame-primary) !important;
-    --in-content-primary-button-background-hover: var(--homura-flame-secondary) !important;
-    --in-content-primary-button-text-color: #ffffff !important;
+    --in-content-primary-button-background: var(--homura-primary-btn-bg, var(--homura-flame-primary)) !important;
+    --in-content-primary-button-background-hover: var(--homura-primary-btn-hover, var(--homura-flame-secondary)) !important;
+    --in-content-primary-button-text-color: var(--homura-primary-btn-fg, #ffffff) !important;
     --in-content-accent-color: var(--homura-flame-primary) !important;
     --in-content-link-color: var(--homura-flame-secondary) !important;
   }
@@ -3151,8 +3353,20 @@
     background-color: var(--homura-bg-void, #0f0e13) !important;
     background-image: none !important;
     color: var(--homura-text-primary, #f3f1f6) !important;
-    min-height: 100vh !important;
     font-family: var(--homura-font-ui) !important;
+  }
+
+  html {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-height: 100vh !important;
+    margin: 0 !important;
+    padding: 32px 24px !important;
   }
 
   #homura-neterror-backdrop {
@@ -3246,34 +3460,13 @@
     50% { opacity: 0.86; }
   }
 
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-neterror-backdrop .scene-aurora-sway {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: homuraErrorAuroraSway 15s ease-in-out infinite;
-  }
-
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-neterror-backdrop .scene-corona-group {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: homuraErrorCoronaPulse 11s ease-in-out infinite;
-  }
-
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-neterror-backdrop .scene-breathe-glow {
-    animation: homuraErrorGlowBreathe 8.5s ease-in-out infinite;
-  }
-
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-neterror-backdrop .scene-drift-slow {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: homuraErrorSlowDrift 18s ease-in-out infinite;
-  }
-
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-neterror-backdrop .scene-twinkle-a {
-    animation: homuraErrorStarTwinkle 7.5s ease-in-out infinite;
-  }
-
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-neterror-backdrop .scene-aurora-sway,
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-neterror-backdrop .scene-corona-group,
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-neterror-backdrop .scene-breathe-glow,
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-neterror-backdrop .scene-drift-slow,
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-neterror-backdrop .scene-twinkle-a,
   body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-neterror-backdrop .scene-twinkle-b {
-    animation: homuraErrorStarTwinkle 11s ease-in-out 2.4s infinite;
+    animation: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -3294,25 +3487,307 @@
     z-index: 1 !important;
   }
 
+  body.certerror {
+    width: 100% !important;
+  }
+
   body:not(.felt-privacy-body) #errorPageContainer,
   body:not(.felt-privacy-body) .container {
-    background: color-mix(in srgb, var(--homura-bg-surface) 74%, transparent) !important;
-    backdrop-filter: blur(18px) !important;
+    box-sizing: border-box !important;
+    width: min(640px, calc(100vw - 48px)) !important;
+    min-width: 0 !important;
+    max-width: 640px !important;
+    margin: 16px auto !important;
+    padding: 32px 36px !important;
+    background: color-mix(in srgb, var(--homura-bg-surface) 78%, transparent) !important;
+    backdrop-filter: blur(var(--homura-blur, 16px)) !important;
     border: 1px solid var(--homura-glass-border) !important;
-    border-radius: 14px !important;
-    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45) !important;
+    border-radius: 16px !important;
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--homura-flame-primary) 26%, rgba(255, 255, 255, 0.14)),
+      0 24px 60px rgba(0, 0, 0, 0.5) !important;
+  }
+
+  body.certerror:not(.felt-privacy-body) .container,
+  body.blocked:not(.felt-privacy-body) #errorPageContainer,
+  #errorPageContainer:has(#errorTitle) {
+    border-color: color-mix(in srgb, var(--warning-color, #ffbd4f) 36%, var(--homura-glass-border)) !important;
+  }
+
+  body:not(.felt-privacy-body) .title {
+    margin: 0 0 16px 0 !important;
+    padding: 0 0 16px 0 !important;
+    min-height: 0 !important;
+    font-size: clamp(1.38rem, 2.2vw, 1.75rem) !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--homura-glass-border) 72%, transparent) !important;
+    background-position: left 0.12em !important;
+  }
+
+  body:not(.felt-privacy-body) .title:dir(rtl) {
+    background-position: right 0.12em !important;
+  }
+
+  body.captiveportal:not(.felt-privacy-body) .title,
+  body.certerror:not(.felt-privacy-body) .title,
+  body.blocked:not(.felt-privacy-body) .title,
+  body:not(.felt-privacy-body) #errorTitle.title {
+    padding-inline-start: 36px !important;
+    min-height: 28px !important;
+    margin-top: 0 !important;
+    background-size: 24px !important;
+    background-repeat: no-repeat !important;
+    background-position: left 0.14em !important;
+  }
+
+  body.captiveportal:not(.felt-privacy-body) .title {
+    background-image: url("chrome://global/skin/in-content/wifi.svg") !important;
+  }
+
+  body.certerror:not(.felt-privacy-body) .title {
+    background-image: url("chrome://global/skin/icons/warning.svg") !important;
+  }
+
+  body.blocked:not(.felt-privacy-body) .title,
+  body:not(.felt-privacy-body) #errorTitle.title {
+    background-image: url("chrome://global/skin/icons/blocked.svg") !important;
+    fill: #ff5c8d !important;
+  }
+
+  body.captiveportal:not(.felt-privacy-body) .title:dir(rtl),
+  body.certerror:not(.felt-privacy-body) .title:dir(rtl),
+  body.blocked:not(.felt-privacy-body) .title:dir(rtl),
+  body:not(.felt-privacy-body) #errorTitle.title:dir(rtl) {
+    background-position: right 0.14em !important;
+  }
+
+  body:not(.felt-privacy-body) .title-text {
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: clamp(1.38rem, 2.2vw, 1.75rem) !important;
+    font-weight: 680 !important;
+    line-height: 1.25 !important;
+    letter-spacing: -0.02em !important;
+    color: var(--homura-text-primary) !important;
+    border-bottom: none !important;
+  }
+
+  #errorShortDesc,
+  #errorShortDesc2 {
+    font-size: 1.02rem !important;
+    line-height: 1.55 !important;
+    color: var(--homura-text-primary) !important;
+    margin: 0 0 14px 0 !important;
+  }
+
+  #errorWhatToDoTitle {
+    margin: 16px 0 8px 0 !important;
+    font-weight: 650 !important;
+    color: var(--homura-text-primary) !important;
+  }
+
+  #errorLongDesc,
+  #errorWhatToDoText,
+  #badStsCertExplanation,
+  #trrOnlyContainer {
+    font-size: 0.94rem !important;
+    line-height: 1.58 !important;
+    color: color-mix(in srgb, var(--homura-text-muted) 40%, var(--homura-text-primary)) !important;
+  }
+
+  #errorLongDesc > p {
+    margin: 0 0 10px 0 !important;
+  }
+
+  #errorLongDesc ul,
+  #errorLongDesc ol {
+    margin: 10px 0 0 0 !important;
+    padding-inline-start: 1.35em !important;
+    margin-inline-start: 0 !important;
+  }
+
+  #errorLongDesc ul > li,
+  #errorLongDesc ol > li {
+    margin-bottom: 6px !important;
+  }
+
+  #errorLongDesc ul > li:last-child,
+  #errorLongDesc ol > li:last-child {
+    margin-bottom: 0 !important;
+  }
+
+  a,
+  a:link,
+  a:visited {
+    color: var(--homura-flame-secondary) !important;
+    text-underline-offset: 3px;
+  }
+
+  a:hover {
+    color: var(--homura-flame-primary) !important;
+  }
+
+  a:not(:link) {
+    color: var(--homura-text-primary) !important;
+  }
+
+  #learnMoreContainer,
+  #tlsVersionNotice {
+    margin: 14px 0 0 0 !important;
+    font-size: 0.9rem !important;
+  }
+
+  #errorCode {
+    font-family: var(--homura-font-mono) !important;
+    font-size: 0.88em !important;
+    font-weight: 600 !important;
+    color: var(--homura-flame-secondary) !important;
+  }
+
+  .button-container,
+  #netErrorButtonContainer,
+  #certErrorAndCaptivePortalButtonContainer,
+  #advancedPanelButtonContainer,
+  #restartButtonContainer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px !important;
+    margin-top: 22px !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+
+  .button-container button,
+  #netErrorButtonContainer > button,
+  #restart {
+    margin: 0 !important;
+    min-height: 36px !important;
+    padding: 0 18px !important;
+    border-radius: var(--homura-radius, 8px) !important;
+    font-size: 0.9rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.01em !important;
+    cursor: pointer !important;
+    transition:
+      transform 120ms ease,
+      background-color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms ease !important;
+  }
+
+  .button-container button:not(.primary) {
+    background: color-mix(in srgb, var(--homura-bg-elevated) 82%, transparent) !important;
+    border: 1px solid var(--homura-glass-border) !important;
+    color: var(--homura-text-primary) !important;
+  }
+
+  .button-container button:not(.primary):hover {
+    background: var(--homura-tint-subtle) !important;
+    border-color: var(--homura-accent-border) !important;
   }
 
   #errorTryAgain,
+  #neterrorTryAgainButton,
+  #certErrorTryAgainButton,
+  #advancedPanelTryAgainButton,
+  #restart,
   button.primary {
-    background-color: var(--homura-flame-primary) !important;
-    border-color: transparent !important;
-    color: #ffffff !important;
+    background-color: var(--homura-primary-btn-bg, var(--homura-flame-primary)) !important;
+    border: 1px solid color-mix(in srgb, var(--homura-flame-primary) 75%, rgba(255, 255, 255, 0.2)) !important;
+    color: var(--homura-primary-btn-fg, #ffffff) !important;
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--homura-flame-primary) 26%, transparent) !important;
   }
 
   #errorTryAgain:hover,
+  #neterrorTryAgainButton:hover,
+  #certErrorTryAgainButton:hover,
+  #advancedPanelTryAgainButton:hover,
+  #restart:hover,
   button.primary:hover {
-    background-color: var(--homura-flame-secondary) !important;
+    background-color: var(--homura-primary-btn-hover, var(--homura-flame-primary)) !important;
+    color: var(--homura-primary-btn-fg, #ffffff) !important;
+    box-shadow: 0 6px 22px color-mix(in srgb, var(--homura-flame-primary) 36%, transparent) !important;
+    transform: translateY(-1px) !important;
+  }
+
+  #errorTryAgain:active,
+  #neterrorTryAgainButton:active,
+  #certErrorTryAgainButton:active,
+  #advancedPanelTryAgainButton:active,
+  #restart:active,
+  button.primary:active {
+    transform: translateY(0) !important;
+  }
+
+  .advanced-panel-container,
+  #errorDescriptionContainer {
+    position: static !important;
+    width: 100% !important;
+    margin: 18px 0 0 0 !important;
+  }
+
+  .advanced-panel,
+  #badCertAdvancedPanel,
+  #certificateErrorDebugInformation,
+  .trr-message-container,
+  .error-description {
+    margin: 0 !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 18px 20px !important;
+    border-radius: 12px !important;
+    background: color-mix(in srgb, var(--homura-bg-elevated) 72%, transparent) !important;
+    border: 1px solid var(--homura-glass-border) !important;
+    color: var(--homura-text-primary) !important;
+  }
+
+  #badCertTechnicalInfo {
+    margin: 0 0 12px 0 !important;
+    font-size: 0.9rem !important;
+    line-height: 1.55 !important;
+    color: color-mix(in srgb, var(--homura-text-muted) 30%, var(--homura-text-primary)) !important;
+  }
+
+  #viewCertificate {
+    margin: 0 !important;
+    display: inline-block !important;
+  }
+
+  .error-description > p:first-child,
+  .error-description > p:last-child {
+    padding: 0 !important;
+    margin: 0 0 10px 0 !important;
+  }
+
+  .error-description > p:last-child {
+    margin-bottom: 0 !important;
+  }
+
+  .error-description #ignore_warning_link,
+  .error-description a:is(:link, :visited) {
+    color: var(--homura-flame-secondary) !important;
+  }
+
+  @media (max-width: 560px) {
+    body {
+      padding: 18px 14px !important;
+    }
+
+    body:not(.felt-privacy-body) #errorPageContainer,
+    body:not(.felt-privacy-body) .container {
+      width: 100% !important;
+      margin: 8px auto !important;
+      padding: 22px 20px !important;
+      border-radius: 12px !important;
+    }
+
+    .button-container button,
+    #netErrorButtonContainer > button {
+      width: 100% !important;
+    }
   }
 }
 
@@ -3388,6 +3863,28 @@
     font-family: var(--homura-font-ui) !important;
   }
 
+  window#contentAreaDownloadsView {
+    background-color: var(--homura-bg-void, #0f0e13) !important;
+    color: var(--homura-text-primary, #f3f1f6) !important;
+  }
+
+  window#contentAreaDownloadsView #downloadsListBox {
+    background-color: color-mix(in srgb, var(--homura-bg-surface) 44%, transparent) !important;
+    backdrop-filter: blur(12px) !important;
+  }
+
+  window#contentAreaDownloadsView #downloadsListBox:empty {
+    background-color: transparent !important;
+    backdrop-filter: none !important;
+    border-color: transparent !important;
+  }
+
+  window#contentAreaDownloadsView #downloadsListEmptyDescription {
+    position: relative;
+    z-index: 1;
+    color: var(--homura-text-muted, var(--homura-text-primary, #f3f1f6)) !important;
+  }
+
   #homura-page-backdrop {
     position: fixed;
     inset: 0;
@@ -3420,19 +3917,19 @@
   #homura-page-backdrop .bg-stop-mid { stop-color: var(--homura-grad-mid, #19122b); }
   #homura-page-backdrop .bg-stop-bot { stop-color: var(--homura-grad-end, #241328); }
 
-  body[data-backdrop="solar-flame"] #homura-page-backdrop .bg-stop-top { stop-color: #f59e0b; stop-opacity: 0.34; }
-  body[data-backdrop="solar-flame"] #homura-page-backdrop .bg-stop-mid { stop-color: #ea582a; stop-opacity: 0.42; }
-  body[data-backdrop="solar-flame"] #homura-page-backdrop .bg-stop-bot { stop-color: #2b1236; }
+  :is(body, :root)[data-backdrop="solar-flame"] #homura-page-backdrop .bg-stop-top { stop-color: #f59e0b; stop-opacity: 0.34; }
+  :is(body, :root)[data-backdrop="solar-flame"] #homura-page-backdrop .bg-stop-mid { stop-color: #ea582a; stop-opacity: 0.42; }
+  :is(body, :root)[data-backdrop="solar-flame"] #homura-page-backdrop .bg-stop-bot { stop-color: #2b1236; }
 
-  body[data-backdrop="minimal"] #homura-page-backdrop .backdrop-stars,
-  body[data-backdrop="minimal"] #homura-page-backdrop .backdrop-crescent,
-  body[data-backdrop="minimal"] #homura-page-backdrop path {
+  :is(body, :root)[data-backdrop="minimal"] #homura-page-backdrop .backdrop-stars,
+  :is(body, :root)[data-backdrop="minimal"] #homura-page-backdrop .backdrop-crescent,
+  :is(body, :root)[data-backdrop="minimal"] #homura-page-backdrop path {
     opacity: 0.08 !important;
   }
 
-  body[data-backdrop="minimal"] #homura-page-backdrop .bg-stop-top,
-  body[data-backdrop="minimal"] #homura-page-backdrop .bg-stop-mid,
-  body[data-backdrop="minimal"] #homura-page-backdrop .bg-stop-bot {
+  :is(body, :root)[data-backdrop="minimal"] #homura-page-backdrop .bg-stop-top,
+  :is(body, :root)[data-backdrop="minimal"] #homura-page-backdrop .bg-stop-mid,
+  :is(body, :root)[data-backdrop="minimal"] #homura-page-backdrop .bg-stop-bot {
     stop-color: var(--homura-bg-void, #0f0e13);
   }
 
@@ -3457,29 +3954,13 @@
     50% { opacity: 0.86; }
   }
 
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-page-backdrop .scene-aurora-sway {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: homuraToolAuroraSway 15s ease-in-out infinite;
-  }
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-page-backdrop .scene-corona-group {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: homuraToolCoronaPulse 11s ease-in-out infinite;
-  }
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-page-backdrop .scene-breathe-glow {
-    animation: homuraToolGlowBreathe 8.5s ease-in-out infinite;
-  }
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-page-backdrop .scene-drift-slow {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: homuraToolSlowDrift 18s ease-in-out infinite;
-  }
-  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-page-backdrop .scene-twinkle-a {
-    animation: homuraToolStarTwinkle 7.5s ease-in-out infinite;
-  }
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-page-backdrop .scene-aurora-sway,
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-page-backdrop .scene-corona-group,
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-page-backdrop .scene-breathe-glow,
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-page-backdrop .scene-drift-slow,
+  body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-page-backdrop .scene-twinkle-a,
   body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) #homura-page-backdrop .scene-twinkle-b {
-    animation: homuraToolStarTwinkle 11s ease-in-out 2.4s infinite;
+    animation: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -3528,6 +4009,7 @@
   /* Frosted Task Manager (about:processes) & Remote Debugging (about:debugging) */
   .cpu {
     --bar-color: color-mix(in srgb, var(--homura-flame-primary) 58%, transparent) !important;
+    --blue-40: color-mix(in srgb, var(--homura-flame-primary) 58%, transparent) !important;
   }
 
   #process-table {

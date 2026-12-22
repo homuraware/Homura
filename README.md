@@ -19,7 +19,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/homuraware/Homura/releases/latest">
+    <a href="https://github.com/homuraware/Homura/releases/latest/download/Homura-Setup-win64.exe">
       <img src="https://img.shields.io/badge/Download%20Beta-Homura%20Installer%20(.exe)-EA582A?style=for-the-badge&logo=windows&logoColor=white" alt="Download Homura Setup Installer"/>
     </a>
     <a href="https://github.com/homuraware/Homura/releases/latest/download/Homura-Portable-win64.zip">

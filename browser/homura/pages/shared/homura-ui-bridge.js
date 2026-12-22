@@ -72,9 +72,9 @@ const DEFAULT_SETTINGS = {
     toolbarButtons: [...DEFAULT_PINNED_TOOLBAR_BUTTONS],
   },
   updates: {
-    mode: "manual",
+    mode: "security_auto",
     currentVersion: "0.9.0-beta.1 (Gecko Engine)",
-    lastChecked: "Never (On-demand only)",
+    lastChecked: "Never (Auto security checks active)",
     defaultSearch: "Startpage",
     downloadAskAlways: true,
     aboutConfigUnlocked: false,
@@ -111,7 +111,9 @@ export const HomuraBridge = {
         ? atmosphericMenus
         : this.loadSettings()?.appearance?.atmosphericMenus !== false;
     const glowAlpha = Number(themeVars?.["--homura-glow-alpha"] ?? 0.25);
-    root.setAttribute("homura-menu-backdrop", atmPref && glowAlpha > 0 ? "on" : "flat");
+    const atmMode = atmPref && glowAlpha > 0 ? "on" : "flat";
+    root.setAttribute("homura-menu-backdrop", atmMode);
+    root.setAttribute("homura-atmospheric-menus", atmMode);
     if (this.hasGeckoHost()) {
       const iconLink = document.querySelector('link[rel="icon"]');
       if (iconLink) iconLink.href = "chrome://branding/content/favicon.ico";
@@ -149,8 +151,9 @@ export const HomuraBridge = {
       if (msg.type === "theme-updated") {
         handleLive(msg.theme, msg.cssVars, null);
       } else if (msg.type === "settings-updated" && msg.settings?.appearance) {
-        const atm = msg.settings.appearance.atmosphericMenus !== false;
-        document.documentElement.setAttribute("homura-menu-backdrop", atm ? "on" : "flat");
+        const atm = msg.settings.appearance.atmosphericMenus !== false ? "on" : "flat";
+        document.documentElement.setAttribute("homura-menu-backdrop", atm);
+        document.documentElement.setAttribute("homura-atmospheric-menus", atm);
       }
     });
 
@@ -409,8 +412,30 @@ export const HomuraBridge = {
     }
     return {
       status: "up-to-date",
-      message: "Manual check complete: Homura Portable is on the latest build (zero background checks run).",
+      message: "Check complete: Homura Portable is on the latest build.",
     };
+  },
+
+  async getUpdaterStateAsync() {
+    if (this.hasGeckoHost() && typeof window.HomuraHost.getUpdaterState === "function") {
+      try {
+        return await window.HomuraHost.getUpdaterState();
+      } catch {
+        // fallback
+      }
+    }
+    return null;
+  },
+
+  async applyUpdateAsync(opts = {}) {
+    if (this.hasGeckoHost() && typeof window.HomuraHost.applyUpdate === "function") {
+      try {
+        return await window.HomuraHost.applyUpdate(opts);
+      } catch (err) {
+        return { ok: false, error: String(err?.message || err) };
+      }
+    }
+    return { ok: false, error: "Desktop runtime required to apply wireless updates." };
   },
 
   loadStartConfigSync() {

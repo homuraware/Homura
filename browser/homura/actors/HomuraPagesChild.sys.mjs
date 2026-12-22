@@ -51,13 +51,17 @@ export class HomuraPagesChild extends JSWindowActorChild {
     const kind = getPageKind(win);
     const hasThemedSurface = Boolean(kind);
 
-    if (event.type === "DOMWindowCreated") {
+    if (event.type === "DOMWindowCreated" || event.type === "DOMDocElementInserted") {
       if (hasThemedSurface) {
         this._initPageBackdrop(win);
       } else {
         this._exposeHostApi();
       }
-    } else if (event.type === "DOMContentLoaded" && hasThemedSurface) {
+    } else if (event.type === "DOMContentLoaded") {
+      if (!hasThemedSurface) {
+        this._exposeHostApi();
+        return;
+      }
       if (this._lastBackdropState) {
         this._applyBackdropPayload(win, this._lastBackdropState);
       }
@@ -141,20 +145,30 @@ export class HomuraPagesChild extends JSWindowActorChild {
   }
 
   _initPageBackdrop(win) {
+    if (this._backdropInitRequested) return;
+    this._backdropInitRequested = true;
     this.sendQuery("HomuraPages:GetBackdropState")
       .then((state) => {
         this._lastBackdropState = state;
         this._applyBackdropPayload(win, state);
         const kind = getPageKind(win);
-        if (win.document?.body && kind && kind !== "tokens") {
+        const isXul = Boolean(win.document?.documentElement?.namespaceURI?.includes("there.is.only.xul"));
+        const mountTarget =
+          win.document?.body ||
+          (win.document?.readyState !== "loading" && isXul ? win.document.documentElement : null);
+        if (mountTarget && kind && kind !== "tokens") {
           this._mountPageBackdrop(win.document, kind);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        this._backdropInitRequested = false;
+      });
   }
 
   _mountPageBackdrop(doc, kind = "addons") {
-    if (!doc?.body || !kind || kind === "tokens") return;
+    const isXul = Boolean(doc?.documentElement?.namespaceURI?.includes("there.is.only.xul"));
+    const mountRoot = doc?.body || (isXul ? doc.documentElement : null);
+    if (!mountRoot || !kind || kind === "tokens") return;
     if (this._lastBackdropState && !doc.documentElement?.style?.getPropertyValue("--homura-flame-primary")) {
       this._applyBackdropPayload(doc.defaultView, this._lastBackdropState);
     }
@@ -162,9 +176,9 @@ export class HomuraPagesChild extends JSWindowActorChild {
     const theme = this._lastBackdropState?.theme;
     const scene = resolveSceneStyle(theme);
     doc.documentElement?.setAttribute("data-backdrop", effectiveBackdrop);
-    doc.body.setAttribute("data-backdrop", effectiveBackdrop);
+    doc.body?.setAttribute("data-backdrop", effectiveBackdrop);
     doc.documentElement?.setAttribute("data-theme-scene", scene);
-    doc.body.setAttribute("data-theme-scene", scene);
+    doc.body?.setAttribute("data-theme-scene", scene);
 
     const { layerId, svgClass, idPrefix } = getBackdropMeta(kind);
 
@@ -179,7 +193,7 @@ export class HomuraPagesChild extends JSWindowActorChild {
       return;
     }
 
-    const layer = doc.createElement("div");
+    const layer = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
     layer.id = layerId;
     layer.className = "homura-page-backdrop-layer";
     layer.setAttribute("aria-hidden", "true");
@@ -192,7 +206,7 @@ export class HomuraPagesChild extends JSWindowActorChild {
 
     this._syncBackdropSvgScene(svg, doc, theme, effectiveBackdrop, idPrefix);
     layer.appendChild(svg);
-    doc.body.prepend(layer);
+    mountRoot.prepend(layer);
     if (kind === "addons") this._ensureAddonsThemeForgeSlot(doc, doc.defaultView);
   }
 
@@ -294,12 +308,79 @@ export class HomuraPagesChild extends JSWindowActorChild {
   _ensureAddonsThemeForgeSlot(doc, win) {
     if (!doc || !win) return;
 
+    const getThemeCategoryBtn = () =>
+      doc.getElementById("category-theme") ||
+      doc.querySelector('#categories button[name="theme"], #categories button[viewid="addons://list/theme"], button[name="theme"]');
+
+    const ensureSidebarBrand = () => {
+      const sidebar = doc.getElementById("sidebar");
+      const cats = doc.getElementById("categories");
+      if (!sidebar || !cats || doc.getElementById("homura-addons-brand")) return;
+
+      const brand = doc.createElement("div");
+      brand.id = "homura-addons-brand";
+      brand.className = "homura-addons-brand";
+
+      const emblem = doc.createElementNS(SVG_NS, "svg");
+      emblem.setAttribute("class", "homura-addons-brand-logo");
+      emblem.setAttribute("viewBox", "0 0 24 24");
+      emblem.setAttribute("aria-hidden", "true");
+
+      const defs = doc.createElementNS(SVG_NS, "defs");
+      const grad = doc.createElementNS(SVG_NS, "linearGradient");
+      grad.setAttribute("id", "hm-addons-flame-grad");
+      grad.setAttribute("x1", "0%");
+      grad.setAttribute("y1", "100%");
+      grad.setAttribute("x2", "100%");
+      grad.setAttribute("y2", "0%");
+      for (const [offset, col] of [
+        ["0%", "var(--homura-flame-crimson, #c23b4e)"],
+        ["50%", "var(--homura-flame-primary, #ea582a)"],
+        ["100%", "var(--homura-flame-secondary, #e59a4b)"],
+      ]) {
+        const stop = doc.createElementNS(SVG_NS, "stop");
+        stop.setAttribute("offset", offset);
+        stop.setAttribute("stop-color", col);
+        grad.appendChild(stop);
+      }
+      defs.appendChild(grad);
+
+      const outerFlame = doc.createElementNS(SVG_NS, "path");
+      outerFlame.setAttribute(
+        "d",
+        "M12 2c2.2 3.3 5.5 5.8 5.5 9.8a5.5 5.5 0 1 1-11 0c0-2.3 1.1-4.3 2.5-5.8.2 1.7 1.1 2.9 2.4 3.4-.5-2.6.1-5.1.6-7.4Z"
+      );
+      outerFlame.setAttribute("fill", "url(#hm-addons-flame-grad)");
+
+      const innerCore = doc.createElementNS(SVG_NS, "path");
+      innerCore.setAttribute(
+        "d",
+        "M12 10.6c1.2 1.5 2.1 2.7 2.1 4.4a2.1 2.1 0 1 1-4.2 0c0-1.1.5-2.1 1.2-2.9.2.9.6 1.4 1.1 1.6-.2-.9-.1-2-.2-3.1Z"
+      );
+      innerCore.setAttribute("fill", "#fff5eb");
+      innerCore.setAttribute("opacity", "0.85");
+
+      emblem.append(defs, outerFlame, innerCore);
+
+      const titleWrap = doc.createElement("div");
+      titleWrap.className = "homura-addons-brand-text";
+      const titleEl = doc.createElement("span");
+      titleEl.className = "homura-addons-brand-title";
+      titleEl.textContent = "Homura Themes & Extensions";
+      titleWrap.appendChild(titleEl);
+
+      brand.append(emblem, titleWrap);
+      sidebar.insertBefore(brand, cats);
+    };
+
     const relabelCategoryTheme = () => {
-      const btn = doc.getElementById("category-theme");
+      ensureSidebarBrand();
+      const btn = getThemeCategoryBtn();
       if (!btn) return false;
       if (btn.hasAttribute("data-l10n-id")) btn.removeAttribute("data-l10n-id");
       if (btn.getAttribute("title") !== "Theme Forge") btn.setAttribute("title", "Theme Forge");
-      const labelSpan = btn.querySelector("span");
+      if (btn.getAttribute("aria-label") !== "Theme Forge") btn.setAttribute("aria-label", "Theme Forge");
+      const labelSpan = btn.querySelector(".category-name, span");
       if (labelSpan) {
         if (labelSpan.hasAttribute("data-l10n-id")) labelSpan.removeAttribute("data-l10n-id");
         if (labelSpan.textContent !== "Theme Forge") labelSpan.textContent = "Theme Forge";
@@ -691,15 +772,17 @@ export class HomuraPagesChild extends JSWindowActorChild {
       ensureSlot();
       filterRecommendedThemes();
       renderCuratedRecommendations();
+      const themeBtn = getThemeCategoryBtn();
       const header = doc.getElementById("page-header");
       const viewType = detail?.type || header?.getAttribute("current-view") || "";
       const viewParam = detail?.param || header?.getAttribute("current-param") || "";
       const currentId = win.wrappedJSObject?.gViewController?.currentViewId || "";
-      const isForge = detail?.type
-        ? detail.type === "list" && detail.param === "theme"
-        : currentId
-          ? currentId === "addons://list/theme"
-          : header?.getAttribute("type") === "theme";
+      const isForge =
+        (detail?.type && detail.type === "list" && detail.param === "theme") ||
+        currentId === "addons://list/theme" ||
+        (viewType === "list" && viewParam === "theme") ||
+        header?.getAttribute("type") === "theme" ||
+        Boolean(themeBtn?.hasAttribute("selected"));
       if (isForge) {
         doc.body?.setAttribute("data-homura-slot", "themeforge");
       } else {
@@ -780,12 +863,16 @@ export class HomuraPagesChild extends JSWindowActorChild {
 
     syncSlotState();
     win.setTimeout(() => {
+      relabelCategoryTheme();
       filterRecommendedThemes();
       renderCuratedRecommendations();
+      syncSlotState();
     }, 350);
     win.setTimeout(() => {
+      relabelCategoryTheme();
       filterRecommendedThemes();
       renderCuratedRecommendations();
+      syncSlotState();
     }, 1100);
     applyDeepLinkIfRequested();
   }
@@ -842,6 +929,8 @@ export class HomuraPagesChild extends JSWindowActorChild {
         extinguish: () => callParent("HomuraPages:Extinguish"),
         openBurnerTab: () => callParent("HomuraPages:OpenBurnerTab"),
         checkUpdates: () => callParent("HomuraPages:CheckUpdates"),
+        getUpdaterState: () => callParent("HomuraPages:GetUpdaterState"),
+        applyUpdate: (opts) => callParent("HomuraPages:ApplyUpdate", opts),
         getMetrics: () => callParent("HomuraPages:GetMetrics"),
         getStartConfig: () => callParent("HomuraPages:GetStartConfig"),
         saveStartConfig: (cfg) => callParent("HomuraPages:SaveStartConfig", cfg),
@@ -875,6 +964,13 @@ export class HomuraPagesChild extends JSWindowActorChild {
     );
 
     const targetWin = win.wrappedJSObject || win;
+    try {
+      if (Object.getOwnPropertyDescriptor(targetWin, "HomuraHost")) {
+        return;
+      }
+    } catch {
+      // ignore descriptor inspection failure and define below
+    }
     Object.defineProperty(targetWin, "HomuraHost", {
       value: hostBridge,
       configurable: false,

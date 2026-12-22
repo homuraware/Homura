@@ -69,11 +69,11 @@ pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 pref("browser.crashReports.unsubmittedCheck.autoSubmit2", false);
 pref("breakpad.reportURL", "");
 
-// === 3. Manual / On-Demand Updates Only ===
+// === 3. Zero Mozilla Updater + Homura GitHub Security Push Updater ===
 pref("app.update.auto", false);
 pref("app.update.background.enabled", false);
 pref("app.update.BITS.enabled", false);
-pref("homura.updater.mode", "manual"); // "manual" | "notify_on_check" | "offline"
+pref("homura.updater.mode", "security_auto"); // "security_auto" | "manual" | "offline"
 
 // === 4. Zero History (Bookmarks-Only Navigation) ===
 pref("places.history.enabled", false);
@@ -109,7 +109,7 @@ pref("media.hardware-video-decoding.enabled", true);
 pref("media.eme.enabled", true); // Toggleable DRM for Netflix/Twitch/Spotify streams
 pref("media.videocontrols.picture-in-picture.enabled", true);
 pref("gfx.webrender.all", true);
-pref("widget.windows.mica", true);
+pref("widget.windows.mica", false);
 
 // === 7. Streaming-Safe Privacy Fortress, Malware Shield & Native Popups ===
 pref("browser.contentblocking.category", "strict");
@@ -197,3 +197,15 @@ pref("homura.downloads.clearOnExit", true);
 pref("homura.audio.defaultBoostPct", 100);
 pref("homura.videoGrabber.enabled", true);
 pref("homura.videoGrabber.quality", "best");
+
+// === 7. Strict Firefox Profile & Extension Scope Isolation ===
+// Restrict extension/theme discovery to Homura's profile (1) and app dir (4),
+// preventing scans of Firefox's shared %APPDATA%\Mozilla\Extensions or system/registry scopes (2, 8).
+pref("extensions.enabledScopes", 5);
+pref("extensions.sideloadScopes", 5);
+pref("extensions.autoDisableScopes", 0);
+pref("extensions.getAddons.cache.enabled", false);
+pref("extensions.getAddons.discovery.api_url", "");
+pref("homura.thermal.ramCeilingMb", 2048);
+pref("homura.ui.atmosphericMenus", true);
+pref("widget.windows.mica.popups", 0);

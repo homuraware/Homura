@@ -43,6 +43,16 @@ test("Semantic Gecko Integrator: patches mock mozilla-esr tree cleanly and is id
     writeMockFile(tmpGecko, "browser/base/content/browser-menubar.inc", '<menubar><menu id="history-menu"><menupopup/></menu></menubar>\n');
     writeMockFile(tmpGecko, "browser/base/content/browser-sets.inc", '<keyset><key id="key_gotoHistory" key="h"/></keyset>\n');
     writeMockFile(tmpGecko, "browser/installer/package-manifest.in", "@BINPATH@/browser/chrome/confused_fox.pdf\n");
+    writeMockFile(
+      tmpGecko,
+      "browser/base/content/browser.js",
+      'var gInitialPages = [\n  "about:newtab",\n  "chrome://browser/content/blanktab.html",\n];\n'
+    );
+    writeMockFile(
+      tmpGecko,
+      "browser/base/content/utilityOverlay.js",
+      'function isBlankPageURL(aURL) {\n  return aURL == "about:blank" || aURL == "chrome://browser/content/blanktab.html";\n}\n'
+    );
 
     const first = integrateGeckoSource(tmpGecko);
     assert.ok(first.every((r) => r.status === "integrated"), JSON.stringify(first));
@@ -66,6 +76,11 @@ test("Semantic Gecko Integrator: patches mock mozilla-esr tree cleanly and is id
 
     const menubar = fs.readFileSync(path.join(tmpGecko, "browser/base/content/browser-menubar.inc"), "utf-8");
     assert.ok(!menubar.includes("history-menu"));
+
+    const browserJs = fs.readFileSync(path.join(tmpGecko, "browser/base/content/browser.js"), "utf-8");
+    assert.ok(browserJs.includes("chrome://homura/content/pages/newtab/nightfall-hearth.xhtml"));
+    const utilJs = fs.readFileSync(path.join(tmpGecko, "browser/base/content/utilityOverlay.js"), "utf-8");
+    assert.ok(utilJs.includes("chrome://homura/content/pages/newtab/nightfall-hearth.xhtml"));
 
     const second = integrateGeckoSource(tmpGecko);
     assert.ok(second.every((r) => r.status === "already-integrated"));

@@ -508,3 +508,79 @@ body {
     padding: 24px 20px 40px;
   }
 }
+
+.update-details-box {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--homura-accent-border, rgba(234, 88, 42, 0.36));
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.update-details-box[hidden] {
+  display: none;
+}
+
+.update-details-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.update-badge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--homura-tint-strong, rgba(234, 88, 42, 0.24));
+  color: var(--homura-accent-text, #fdba74);
+  border: 1px solid var(--homura-accent-border, rgba(234, 88, 42, 0.45));
+}
+
+.update-badge.is-security {
+  background: rgba(225, 29, 72, 0.22);
+  border-color: rgba(244, 63, 94, 0.55);
+  color: #fecdd3;
+}
+
+.update-release-notes {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--homura-text-muted, #9b96a6);
+  white-space: pre-line;
+}
+
+.update-progress-wrap {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.update-progress-wrap[hidden] {
+  display: none;
+}
+
+.update-progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.update-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--homura-flame-primary, #ea582a), var(--homura-flame-secondary, #e59a4b));
+  transition: width 120ms ease-out;
+}
+
+.update-progress-msg {
+  font-size: 12px;
+  color: var(--homura-text-muted, #9b96a6);
+}

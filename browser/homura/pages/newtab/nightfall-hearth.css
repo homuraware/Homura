@@ -134,34 +134,13 @@ body[data-backdrop="minimal"] .bg-stop-bot {
   }
 }
 
-body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-aurora-sway {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: homuraAuroraSway 15s ease-in-out infinite;
-}
-
-body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-corona-group {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: homuraCoronaPulse 11s ease-in-out infinite;
-}
-
-body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-breathe-glow {
-  animation: homuraGlowBreathe 8.5s ease-in-out infinite;
-}
-
-body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-drift-slow {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: homuraSlowDrift 18s ease-in-out infinite;
-}
-
-body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-twinkle-a {
-  animation: homuraStarTwinkle 7.5s ease-in-out infinite;
-}
-
+body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-aurora-sway,
+body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-corona-group,
+body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-breathe-glow,
+body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-drift-slow,
+body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-twinkle-a,
 body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-backdrop="minimal"]) .scene-twinkle-b {
-  animation: homuraStarTwinkle 11s ease-in-out 2.4s infinite;
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -688,7 +667,8 @@ body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-bac
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
   font-size: 11px;
   color: var(--homura-text-muted, #9b96a6);
 }
@@ -696,9 +676,17 @@ body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-bac
 .news-source {
   font-weight: 600;
   color: #f3b08f;
+  flex: 1 1 auto;
+  min-width: 44px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.news-time {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .news-title {
@@ -1108,33 +1096,29 @@ body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-bac
 .welcome-stage-glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(54px);
   pointer-events: none;
-  animation: welcome-glow-float 8s ease-in-out infinite;
 }
 
 .welcome-glow-a {
-  width: 300px;
-  height: 300px;
-  left: -90px;
-  top: -60px;
-  background: rgba(236, 72, 153, 0.42);
+  width: 440px;
+  height: 440px;
+  left: -150px;
+  top: -120px;
+  background: radial-gradient(closest-side, rgba(236, 72, 153, 0.36), rgba(236, 72, 153, 0.12) 55%, transparent 100%);
 }
 
 .welcome-glow-b {
-  width: 240px;
-  height: 240px;
-  left: -40px;
-  bottom: -70px;
-  background: rgba(234, 88, 42, 0.34);
-  animation-delay: -3.5s;
+  width: 380px;
+  height: 380px;
+  left: -100px;
+  bottom: -130px;
+  background: radial-gradient(closest-side, rgba(234, 88, 42, 0.3), rgba(234, 88, 42, 0.1) 55%, transparent 100%);
 }
 
 .confetti-shape {
   position: absolute;
   pointer-events: none;
   z-index: 2;
-  animation: welcome-confetti-bob 5.5s ease-in-out infinite;
 }
 
 .confetti-pill {
@@ -1377,7 +1361,7 @@ body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-bac
   height: 8px;
   border-radius: 50%;
   background: #ea582a;
-  animation: hint-beacon-pulse 1.5s ease-out infinite;
+  box-shadow: 0 0 0 4px rgba(234, 88, 42, 0.22);
   flex-shrink: 0;
 }
 
@@ -1902,6 +1886,11 @@ body[data-theme-scene]:not([data-theme-scene="nightfall-default"]):not([data-bac
   color: #e2e8f0;
   font-size: 10px;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 98px;
+  flex-shrink: 2;
 }
 
 .news-card-actions {

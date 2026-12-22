@@ -5,9 +5,18 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  DEFAULT_UPDATER_MODE,
+  HOMURA_GECKO_BASE,
   HOMURA_NEWTAB_URL,
+  detectSecurityRelease,
+  isNewerVersion,
+  isTrustedUpdateUrl,
+  normalizeReleaseInfo,
   parseHomepagePref,
+  parseSha256Text,
   resolveHomepagePref,
+  selectUpdatePackage,
+  validateUpdateArchiveEntries,
 } from "../../browser/homura/shared/updater-core.mjs";
 import {
   buildYtDlpCommandArgs,
@@ -62,14 +71,17 @@ import {
 import {
   buildFallbackBriefing,
   buildRssFeedDescriptors,
+  cleanNewsHeadline,
   CURATED_NEWS_SOURCES,
   normalizeNewsSourceInput,
   extractAlternateRssFromHtml,
   buildSearchUrl,
   dedupeAndFilterArticles,
   extractOgImageFromHtml,
+  formatRelativeTime,
   formatTemp,
   inferCityFromTimezone,
+  isSectionIndexHeadline,
   isSponsoredNewsItem,
   SEARCH_PROVIDERS,
   stripHtmlTags,
@@ -606,6 +618,22 @@ test("Multi-Scope News & Promoted Search Providers: builds city/province/blend/n
     pubDateMs: 1000 + i,
   }));
   assert.equal(dedupeAndFilterArticles(many, { maxItems: 48 }).length, 30);
+
+  // Reject junk section/hub headlines, strip duplicate trailing source suffix, format recent timestamps
+  assert.equal(isSectionIndexHeadline("Canada News", "https://nationalpost.com/category/news/canada/"), true);
+  assert.equal(isSectionIndexHeadline("Canada News Stories, Updates ad Headlines | Toronto Sun", "https://torontosun.com/category/news/canada/"), true);
+  assert.equal(isSectionIndexHeadline("Head-on collision in St. John's sends multiple people to hospital", "https://ntv.ca/story-123"), false);
+  assert.equal(cleanNewsHeadline("Storm hits coast | CBC News", "CBC News"), "Storm hits coast");
+  const nowRef = Date.UTC(2026, 11, 21, 5, 0, 0);
+  assert.equal(formatRelativeTime(new Date(nowRef - 15_000).toUTCString(), nowRef), "Just now");
+  assert.equal(formatRelativeTime(new Date(nowRef - 3_600_000).toUTCString(), nowRef), "1h ago");
+  const cleanedArticles = dedupeAndFilterArticles([
+    { title: "Canada News", source: "National Post", url: "https://nationalpost.com/news/canada", pubDateMs: 300 },
+    { title: "Canada News Stories, Updates ad Headlines | Toronto Sun", source: "Toronto Sun", url: "https://torontosun.com/canada", pubDateMs: 250 },
+    { title: "Real Hydro Plant Contract Announced | Wire", source: "Wire", url: "https://wire.example/contract", pubDateMs: 200 },
+  ]);
+  assert.equal(cleanedArticles.length, 1);
+  assert.equal(cleanedArticles[0].title, "Real Hydro Plant Contract Announced");
 });
 
 test("Ember Flight 16-bit Arcade: flaps, scores passing pillars cleanly, persists high score, and roving bird cycles", () => {
@@ -940,7 +968,12 @@ test("Per-Theme Scene Artwork: distinct animated scenes per preset while dark-fl
 
     const vars = themeToCssVars(THEME_PRESETS[presetId]);
     assert.ok(vars["--homura-menu-bg-full"].startsWith('url("data:image/svg+xml,'));
-    assert.ok(decodeURIComponent(vars["--homura-menu-bg-full"]).includes("<animate"));
+    assert.ok(vars["--homura-menu-bg-compact"].startsWith('url("data:image/svg+xml,'));
+    const fullMenuSvg = decodeURIComponent(vars["--homura-menu-bg-full"]);
+    const compactMenuSvg = decodeURIComponent(vars["--homura-menu-bg-compact"]);
+    assert.equal(fullMenuSvg.includes("<animate"), false, `${presetId} CSS menu SVG must remain static for zero CPU lag`);
+    assert.equal(compactMenuSvg.includes("<animate"), false, `${presetId} CSS compact menu SVG must remain static for zero CPU lag`);
+    assert.equal(compactMenuSvg.includes("feGaussianBlur"), false, `${presetId} CSS compact menu SVG should avoid costly feGaussianBlur passes`);
   }
   assert.ok(signatures.get("blood-moon").includes("blood-moon-umbraSphere"));
   assert.ok(signatures.get("blood-moon").includes("feGaussianBlur"));
@@ -1010,6 +1043,37 @@ test("Per-Theme Scene Artwork: distinct animated scenes per preset while dark-fl
   assert.equal(netErrChild.includes("homura-bird-anchor"), false);
   assert.ok(chromeCss.includes('url-prefix("about:neterror")'));
   assert.ok(chromeCss.includes("#homura-neterror-backdrop"));
+  assert.ok(chromeCss.includes("#neterrorTryAgainButton"));
+  assert.ok(chromeCss.includes("--homura-primary-btn-bg"));
+  assert.ok(chromeCss.includes("--homura-primary-btn-fg"));
+  assert.ok(chromeCss.includes("padding: 32px 36px !important"));
+  assert.equal(chromeCss.includes("button.primary:hover {\n    background-color: var(--homura-flame-secondary)"), false);
+
+  const hexLum = (hex) => {
+    const ch = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const lin = ch.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  };
+  const crRatio = (a, b) => {
+    const la = hexLum(a);
+    const lb = hexLum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+  for (const preset of Object.values(THEME_PRESETS)) {
+    const vars = themeToCssVars(preset);
+    assert.ok(vars["--homura-primary-btn-bg"]);
+    assert.ok(vars["--homura-primary-btn-hover"]);
+    assert.ok(vars["--homura-primary-btn-fg"]);
+    assert.ok(
+      crRatio(vars["--homura-primary-btn-bg"], vars["--homura-primary-btn-fg"]) >= 4.5,
+      `${preset.id} primary button must meet WCAG AA 4.5:1 contrast`
+    );
+    assert.ok(
+      crRatio(vars["--homura-primary-btn-hover"], vars["--homura-primary-btn-fg"]) >= 4.5,
+      `${preset.id} primary button hover must meet WCAG AA 4.5:1 contrast`
+    );
+  }
+  assert.equal(themeToCssVars(THEME_PRESETS["obsidian-frost"])["--homura-primary-btn-fg"], "#070B18");
   assert.ok(chromeCss.includes('url-prefix("about:logins")'));
   assert.ok(chromeCss.includes('url-prefix("chrome://global/content/print.html")'));
   assert.ok(chromeCss.includes('url-prefix("chrome://devtools/")'));
@@ -1021,6 +1085,15 @@ test("Per-Theme Scene Artwork: distinct animated scenes per preset while dark-fl
   assert.ok(pagesChild.includes("TOKEN_ONLY_RE"));
   assert.ok(pagesChild.includes("homura-logins-emblem"));
   assert.ok(bootSys.includes("AUX_CHROME_DOC_RE"));
+
+  assert.ok(chromeCss.includes("#homura-addons-brand"));
+  assert.ok(chromeCss.includes("menupopup:not(#ContentSelectDropdown > menupopup)::part(content)"));
+  assert.ok(bootSys.includes("chrome-document-interactive"));
+  assert.ok(pagesChild.includes("homura-addons-brand"));
+  assert.ok(pagesChild.includes("Homura Themes & Extensions"));
+  assert.ok(pagesChild.includes('button[name="theme"]'));
+  assert.ok(buildSceneSvgString(THEME_PRESETS["dark-flames-night"], { variant: "menu-compact" }).includes("backdrop-crescent"));
+  assert.ok(buildSceneSvgString(THEME_PRESETS["blood-moon-gothic"], { variant: "menu-compact", animate: true, idPrefix: "mc-" }).includes("mc-bloodMoonGrad"));
 
   // Injection-safe SVG escaping when dirty color strings are passed directly
   const dirtySvg = buildSceneSvgString(
@@ -1210,4 +1283,156 @@ test("Curated Recommended Add-ons: non-empty zero-bloat catalog, categories, and
   });
   assert.equal(dr?.conflict, true);
   assert.equal(dr?.recommendedAction, "obsidian");
+});
+
+test("Theme Forge embedded iframe inside about:addons receives HomuraHost early via DOMDocElementInserted", () => {
+  const repoRoot = path.resolve(__dirname, "../..");
+  const bootstrapSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/modules/HomuraBootstrap.sys.mjs"), "utf8");
+  const childSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/actors/HomuraPagesChild.sys.mjs"), "utf8");
+  const themeForgeModSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/modules/ThemeForge.sys.mjs"), "utf8");
+
+  assert.match(
+    bootstrapSrc,
+    /HomuraPages[\s\S]*events:\s*\{\s*DOMWindowCreated:\s*\{\},\s*DOMDocElementInserted:\s*\{\},\s*DOMContentLoaded:\s*\{\}/,
+    "HomuraPages actor must subscribe to DOMDocElementInserted for same-principal chrome iframes"
+  );
+  assert.match(
+    childSrc,
+    /event\.type\s*===\s*"DOMWindowCreated"\s*\|\|\s*event\.type\s*===\s*"DOMDocElementInserted"[\s\S]*else\s+if\s*\(event\.type\s*===\s*"DOMContentLoaded"\)\s*\{\s*if\s*\(!hasThemedSurface\)\s*\{\s*this\._exposeHostApi\(\)/,
+    "HomuraPagesChild must expose HomuraHost on DOMDocElementInserted and DOMContentLoaded for chrome subframes"
+  );
+  assert.match(
+    childSrc,
+    /Object\.getOwnPropertyDescriptor\(targetWin,\s*"HomuraHost"\)/,
+    "_exposeHostApi must remain idempotent across multiple lifecycle events"
+  );
+  assert.match(
+    themeForgeModSrc,
+    /homura\.theme\.activePreset/,
+    "ThemeForge.saveAndApplyTheme should keep homura.theme.activePreset synced alongside customJson"
+  );
+});
+
+test("Deep Audit regressions: about:downloads backdrop, Task Manager CPU flame bar, about:timetravel chrome URIs, initial thermal tick, and pref defaults", () => {
+  const repoRoot = path.resolve(__dirname, "../..");
+  const cssSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/styles/dark-flames.css"), "utf8");
+  const pagesChildSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/actors/HomuraPagesChild.sys.mjs"), "utf8");
+  const ttXhtml = fs.readFileSync(path.join(repoRoot, "browser/homura/pages/timetravel/time-travel.xhtml"), "utf8");
+  const thermalSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/modules/TabThermalEngine.sys.mjs"), "utf8");
+  const prefsSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/config/homura_prefs.js"), "utf8");
+
+  assert.match(cssSrc, /window#contentAreaDownloadsView #downloadsListBox:empty/);
+  assert.match(cssSrc, /window#contentAreaDownloadsView #downloadsListEmptyDescription/);
+  assert.match(pagesChildSrc, /there\.is\.only\.xul[\s\S]*?createElementNS\("http:\/\/www\.w3\.org\/1999\/xhtml",\s*"div"\)/);
+  assert.match(ttXhtml, /chrome:\/\/homura\/content\/pages\/timetravel\/time-travel\.js/);
+  assert.doesNotMatch(ttXhtml, /src=["']\.\/|href=["']\.\//);
+  assert.match(cssSrc, /\.cpu\s*\{[^}]*--blue-40:/);
+  assert.match(thermalSrc, /setInterval\(\(\)\s*=>\s*this\.tick\(\),\s*15000\);\s*this\.tick\(\);/);
+  assert.match(prefsSrc, /pref\("homura\.thermal\.ramCeilingMb",\s*2048\)/);
+  assert.match(prefsSrc, /pref\("extensions\.autoDisableScopes",\s*0\)/);
+});
+
+test("GitHub Push Updater: semver, security detection, dual-tier package selection, and archive traversal protection", () => {
+  assert.equal(DEFAULT_UPDATER_MODE, "security_auto");
+  assert.equal(isNewerVersion("0.9.0", "0.9.0-beta.1"), true);
+  assert.equal(isNewerVersion("0.9.0-beta.2", "0.9.0-beta.1"), true);
+  assert.equal(isNewerVersion("0.9.0-beta.1", "0.9.0-beta.1"), false);
+  assert.equal(isNewerVersion("0.9.0-beta.1", "0.9.0"), false);
+
+  assert.equal(isTrustedUpdateUrl("https://github.com/homuraware/Homura/releases/download/v0.9.1/Homura-Hotfix-win64.zip"), true);
+  assert.equal(isTrustedUpdateUrl("https://objects.githubusercontent.com/some/asset.zip"), true);
+  assert.equal(isTrustedUpdateUrl("https://evil.example/Homura.zip"), false);
+  assert.equal(isTrustedUpdateUrl("http://github.com/homuraware/Homura/releases/latest"), false);
+  assert.equal(isTrustedUpdateUrl("http://127.0.0.1:8080/a.zip", { allowOrigin: "http://127.0.0.1:8080" }), true);
+
+  assert.equal(parseSha256Text("ABCDEF0123456789".repeat(4) + "  Homura-Hotfix-win64.zip"), "abcdef0123456789".repeat(4));
+  assert.equal(detectSecurityRelease({ releaseNotes: "Fixes CVE-2026-9001 in JIT" }, "0.9.0-beta.1"), true);
+  assert.equal(detectSecurityRelease({ releaseTitle: "Dark Flames UI polish", releaseNotes: "New cards" }, "0.9.0-beta.1"), false);
+
+  const shaA = "a".repeat(64);
+  const shaB = "b".repeat(64);
+  const manifestCompatible = {
+    schema: 1,
+    version: "0.9.1",
+    mandatorySecurity: true,
+    securityAdvisory: "Urgent engine CVE fix",
+    packages: {
+      hotfix: {
+        name: "Homura-Hotfix-win64.zip",
+        url: "https://github.com/homuraware/Homura/releases/download/v0.9.1/Homura-Hotfix-win64.zip",
+        sha256: shaA,
+        size: 24000000,
+        requiresBaseVersion: HOMURA_GECKO_BASE,
+      },
+      full: {
+        name: "Homura-Portable-win64.zip",
+        url: "https://github.com/homuraware/Homura/releases/download/v0.9.1/Homura-Portable-win64.zip",
+        sha256: shaB,
+        size: 104000000,
+      },
+    },
+  };
+
+  const relHotfix = normalizeReleaseInfo({ manifestAssetJson: manifestCompatible, currentVersion: "0.9.0-beta.1" });
+  assert.equal(relHotfix.updateAvailable, true);
+  assert.equal(relHotfix.mandatorySecurity, true);
+  assert.equal(relHotfix.selectedPackage?.kind, "hotfix");
+
+  const relGeckoUpgrade = normalizeReleaseInfo({
+    manifestAssetJson: {
+      ...manifestCompatible,
+      packages: {
+        ...manifestCompatible.packages,
+        hotfix: { ...manifestCompatible.packages.hotfix, requiresBaseVersion: "140.18.0" },
+      },
+    },
+    currentVersion: "0.9.0-beta.1",
+    currentGeckoBase: HOMURA_GECKO_BASE,
+  });
+  assert.equal(relGeckoUpgrade.selectedPackage?.kind, "full");
+  assert.equal(selectUpdatePackage(relHotfix.packages, "0.9.0-beta.1", HOMURA_GECKO_BASE)?.kind, "hotfix");
+
+  // Validate fallback parsing directly from raw GitHub Release API assets
+  const rawGh = normalizeReleaseInfo({
+    releaseJson: {
+      tag_name: "v0.9.2",
+      name: "[SECURITY] Homura 0.9.2",
+      body: "Addresses critical CVE-2026-4411.",
+      html_url: "https://github.com/homuraware/Homura/releases/tag/v0.9.2",
+      assets: [
+        {
+          name: "Homura-Hotfix-win64.zip",
+          browser_download_url: "https://github.com/homuraware/Homura/releases/download/v0.9.2/Homura-Hotfix-win64.zip",
+          size: 24100000,
+        },
+        {
+          name: "Homura-Hotfix-win64.zip.sha256",
+          browser_download_url: "https://github.com/homuraware/Homura/releases/download/v0.9.2/Homura-Hotfix-win64.zip.sha256",
+        },
+        {
+          name: "Homura-Portable-win64.zip",
+          browser_download_url: "https://github.com/homuraware/Homura/releases/download/v0.9.2/Homura-Portable-win64.zip",
+          size: 104100000,
+        },
+        {
+          name: "Homura-Portable-win64.zip.sha256",
+          browser_download_url: "https://github.com/homuraware/Homura/releases/download/v0.9.2/Homura-Portable-win64.zip.sha256",
+        },
+      ],
+    },
+    currentVersion: "0.9.0-beta.1",
+  });
+  assert.equal(rawGh.mandatorySecurity, true);
+  assert.equal(rawGh.selectedPackage?.kind, "hotfix");
+  assert.ok(rawGh.selectedPackage?.sha256Url?.endsWith(".sha256"));
+
+  // Validate archive safety rules: never overwrite data/profile, reject path traversal
+  assert.throws(() => validateUpdateArchiveEntries(["../evil.dll", "homura/homura.exe"], "full"), /Unsafe archive entry/);
+  assert.throws(() => validateUpdateArchiveEntries(["homura/browser/omni.ja"], "full"), /missing homura\/homura\.exe/);
+  assert.throws(() => validateUpdateArchiveEntries(["LICENSE"], "hotfix"), /missing homura\/browser\/omni\.ja/);
+  const filtered = validateUpdateArchiveEntries(
+    ["data/profile/prefs.js", "homura/browser/omni.ja", "LICENSE"],
+    "hotfix"
+  );
+  assert.deepEqual(filtered, ["homura/browser/omni.ja", "LICENSE"]);
 });

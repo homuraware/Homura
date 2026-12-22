@@ -138,6 +138,10 @@ export function integrateGeckoSource(geckoDir, options = {}) {
           `${mapMatch[0]}\n    // ${MARKER}${missingLines.length ? "\n" + missingLines.join("\n") : ""}`
         );
       }
+      out = out.replace(
+        /if\s*\(path\.EqualsLiteral\("welcome"\)\)\s*\{[\s\S]*?url\.AssignASCII\(ABOUT_HOME_URL\);\s*\}\s*\}/m,
+        `if (path.EqualsLiteral("welcome")) {\n        url.AssignASCII(ABOUT_WELCOME_CHROME_URL);\n      }`
+      );
       return out;
     }, true, checkOnly)
   );
@@ -257,6 +261,88 @@ export function integrateGeckoSource(geckoDir, options = {}) {
       checkOnly
     )
   );
+
+  // 9. Keep toolkit.telemetry.enabled locked false across unofficial/default channels & guard UIState when MOZ_SERVICES_SYNC is disabled
+  if (fs.existsSync(path.join(geckoDir, "modules/libpref/Preferences.cpp"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "modules/libpref/Preferences.cpp",
+        (src) =>
+          src.replace(
+            /#\s*ifndef\s+MOZILLA_OFFICIAL[\s\S]*?if\s*\(channel\.EqualsLiteral\("default"\)\)\s*\{\s*return true;\s*\}\s*#\s*endif/m,
+            `// ${MARKER}: Keep default/unofficial builds telemetry-free\n#  if 0\n  if (channel.EqualsLiteral("default")) {\n    return true;\n  }\n#  endif`
+          ),
+        false,
+        checkOnly
+      )
+    );
+  }
+  if (fs.existsSync(path.join(geckoDir, "toolkit/components/telemetry/app/TelemetryControllerBase.sys.mjs"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "toolkit/components/telemetry/app/TelemetryControllerBase.sys.mjs",
+        (src) =>
+          src.replace(
+            /if\s*\(!AppConstants\.MOZILLA_OFFICIAL\)\s*\{\s*\/\/[^\n]*\r?\n\s*prereleaseChannels\.push\("default"\);\s*\}/m,
+            `// ${MARKER}: Do not enable telemetry on default channel`
+          ),
+        false,
+        checkOnly
+      )
+    );
+  }
+  for (const syncConsumer of ["browser/components/aboutlogins/AboutLoginsParent.sys.mjs", "browser/components/AccountsGlue.sys.mjs"]) {
+    if (fs.existsSync(path.join(geckoDir, syncConsumer))) {
+      results.push(
+        editFile(
+          geckoDir,
+          syncConsumer,
+          (src) => {
+            if (!src.includes('"resource://services-sync/UIState.sys.mjs"')) return src;
+            const removed = src.replace(/^\s*UIState:\s*"resource:\/\/services-sync\/UIState\.sys\.mjs",?\r?\n/m, "");
+            const stub = `\n// ${MARKER}\nChromeUtils.defineLazyGetter(lazy, "UIState", () => {\n  try {\n    return ChromeUtils.importESModule("resource://services-sync/UIState.sys.mjs").UIState;\n  } catch {\n    return { ON_UPDATE: "sync-ui-state:update", STATUS_NOT_CONFIGURED: "not_configured", STATUS_LOGIN_FAILED: "login_failed", STATUS_NOT_VERIFIED: "not_verified", STATUS_SIGNED_IN: "signed_in", get: () => ({ status: "not_configured", syncEnabled: false }), isReady: () => false };\n  }\n});\n`;
+            return removed.replace(/(ChromeUtils\.defineESModuleGetters\(lazy,\s*\{[\s\S]*?\}\);)/, `$1${stub}`);
+          },
+          false,
+          checkOnly
+        )
+      );
+    }
+  }
+
+  // 10. Treat Nightfall Hearth start page URI as a blank initial page so the URL bar shows "Search or enter address"
+  if (fs.existsSync(path.join(geckoDir, "browser/base/content/browser.js"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "browser/base/content/browser.js",
+        (src) =>
+          src.replace(
+            /(var\s+gInitialPages\s*=\s*\[[\s\S]*?)"chrome:\/\/browser\/content\/blanktab\.html",?/,
+            `$1"chrome://browser/content/blanktab.html",\n  // ${MARKER}: Keep URL bar empty on Nightfall Hearth start page\n  "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml",`
+          ),
+        false,
+        checkOnly
+      )
+    );
+  }
+  if (fs.existsSync(path.join(geckoDir, "browser/base/content/utilityOverlay.js"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "browser/base/content/utilityOverlay.js",
+        (src) =>
+          src.replace(
+            /(aURL\s*==\s*"chrome:\/\/browser\/content\/blanktab\.html")/,
+            `$1 ||\n    // ${MARKER}: Treat Nightfall Hearth as blank start/newtab URL\n    aURL == "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml"`
+          ),
+        false,
+        checkOnly
+      )
+    );
+  }
 
   return results;
 }

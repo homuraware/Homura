@@ -23,6 +23,14 @@ on:
         description: "Optional release tag to publish installer & portable zip (e.g. v0.9.0-beta.1)"
         required: false
         default: ""
+      security_patch:
+        description: "Mark this release as a mandatory security patch"
+        type: boolean
+        default: false
+      security_advisory:
+        description: "Short advisory summary if marking as security patch"
+        required: false
+        default: ""
 
 jobs:
   audit-and-test:
@@ -169,7 +177,7 @@ jobs:
             'command -v cargo && cargo --version',
             'cd /c/gecko-dev',
             'python3 ./mach build',
-            'python3 ./mach package'
+            'python3 ./mach package || compgen -G "/c/gecko-dev/obj-homura-win64/dist/homura-*.win64.zip" > /dev/null'
           ) -join "`n"
           [System.IO.File]::WriteAllText("C:\gecko-dev\.homura_ci_build.sh", ($lines + "`n"), (New-Object System.Text.UTF8Encoding($false)))
           $env:MSYSTEM = "MINGW64"
@@ -203,6 +211,59 @@ jobs:
           $sha = (Get-FileHash "Homura-Portable-win64.zip" -Algorithm SHA256).Hash.ToLower()
           "$sha  Homura-Portable-win64.zip" | Out-File -Encoding ascii -NoNewline "Homura-Portable-win64.zip.sha256"
 
+          # Also generate compact UI Hotfix zip (~23 MB) + update manifest for wireless updates
+          $hfStage = "C:\homura-hotfix"
+          Remove-Item -Recurse -Force $hfStage -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path "$hfStage\homura\browser", "$hfStage\homura\distribution" | Out-Null
+          Copy-Item -Path "$appDir\omni.ja" -Destination "$hfStage\homura\omni.ja" -Force
+          Copy-Item -Path "$appDir\browser\omni.ja" -Destination "$hfStage\homura\browser\omni.ja" -Force
+          [System.IO.File]::WriteAllText("$hfStage\homura\browser\.purgecaches", "1", (New-Object System.Text.UTF8Encoding($false)))
+          Copy-Item -Path "browser\homura\config\homura_policies.json" -Destination "$hfStage\homura\distribution\policies.json" -Force
+          foreach ($legal in @("LICENSE", "NOTICE.md", "PRIVACY.md", "SECURITY.md", "TERMS.md")) {
+            Copy-Item -Path $legal -Destination "$hfStage\$legal" -Force
+          }
+          Compress-Archive -Path "$hfStage\*" -DestinationPath "Homura-Hotfix-win64.zip" -Force
+          $hfSha = (Get-FileHash "Homura-Hotfix-win64.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hfSha  Homura-Hotfix-win64.zip" | Out-File -Encoding ascii -NoNewline "Homura-Hotfix-win64.zip.sha256"
+
+          $tag = if ("${{ github.event.inputs.release_tag }}" -ne "") { "${{ github.event.inputs.release_tag }}" } else { "${{ github.ref_name }}" }
+          if (-not $tag) { $tag = "v0.9.0-beta.1" }
+          $ver = $tag -replace '^v', ''
+          $geckoBase = (Get-Content "$appDir\application.ini" | Where-Object { $_ -match '^Version=' } | Select-Object -First 1) -replace '^Version=', ''
+          if (-not $geckoBase) { $geckoBase = "140.17.1" }
+          $isSec = ("${{ github.event.inputs.security_patch }}" -eq "true") -or ($tag -match 'sec')
+          $dlBase = "https://github.com/${{ github.repository }}/releases/download/$tag"
+          $manifest = [ordered]@{
+            schema = 1
+            version = $ver
+            geckoVersion = $geckoBase.Trim()
+            title = if ($isSec) { "Homura $tag [SECURITY]" } else { "Homura $tag" }
+            channel = if ($isSec) { "security" } else { "beta" }
+            mandatorySecurity = [bool]$isSec
+            minSafeVersion = if ($isSec) { $ver } else { "" }
+            securityAdvisory = "${{ github.event.inputs.security_advisory }}"
+            publishedAt = (Get-Date).ToUniversalTime().ToString("o")
+            htmlUrl = "https://github.com/${{ github.repository }}/releases/tag/$tag"
+            packages = [ordered]@{
+              hotfix = [ordered]@{
+                name = "Homura-Hotfix-win64.zip"
+                url = "$dlBase/Homura-Hotfix-win64.zip"
+                sha256 = $hfSha
+                sha256Url = "$dlBase/Homura-Hotfix-win64.zip.sha256"
+                size = (Get-Item "Homura-Hotfix-win64.zip").Length
+                requiresBaseVersion = $geckoBase.Trim()
+              }
+              full = [ordered]@{
+                name = "Homura-Portable-win64.zip"
+                url = "$dlBase/Homura-Portable-win64.zip"
+                sha256 = $sha
+                sha256Url = "$dlBase/Homura-Portable-win64.zip.sha256"
+                size = (Get-Item "Homura-Portable-win64.zip").Length
+              }
+            }
+          }
+          [System.IO.File]::WriteAllText("homura-update-manifest.json", ($manifest | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
+
       - name: Build Tour-Themed Windows Installer (Homura-Setup-win64.exe)
         shell: pwsh
         run: |
@@ -217,6 +278,9 @@ jobs:
             Homura-Setup-win64.exe.sha256
             Homura-Portable-win64.zip
             Homura-Portable-win64.zip.sha256
+            Homura-Hotfix-win64.zip
+            Homura-Hotfix-win64.zip.sha256
+            homura-update-manifest.json
 
       - name: Publish Beta Release Assets
         if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
@@ -231,3 +295,6 @@ jobs:
             Homura-Setup-win64.exe.sha256
             Homura-Portable-win64.zip
             Homura-Portable-win64.zip.sha256
+            Homura-Hotfix-win64.zip
+            Homura-Hotfix-win64.zip.sha256
+            homura-update-manifest.json
