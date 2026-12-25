@@ -4,7 +4,7 @@
  * HomuraUpdaterUi, and automated unit tests.
  */
 
-export const HOMURA_VERSION = "0.9.0-beta.1";
+export const HOMURA_VERSION = "0.9.1-beta.2";
 export const HOMURA_GECKO_BASE = "140.17.1";
 export const HOMURA_NEWTAB_URL = "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml";
 export const DEFAULT_GITHUB_REPO = "homuraware/Homura";
@@ -348,6 +348,8 @@ export const SETTINGS_PREF_MAP = Object.freeze({
   "appearance.atmosphericMenus": { pref: "homura.ui.atmosphericMenus", type: "bool" },
   "appearance.autoDarkMode": { pref: "homura.darkMode.mode", type: "string" },
   "appearance.autoDarkWarmth": { pref: "homura.darkMode.warmthPct", type: "int" },
+  "appearance.splitStopReload": { pref: "homura.ui.splitStopReload", type: "bool" },
+  "appearance.statusBarEnabled": { pref: "homura.ui.statusBar.enabled", type: "bool" },
   "updates.mode": { pref: "homura.updater.mode", type: "string" },
   "updates.downloadAskAlways": { pref: "browser.download.always_ask_before_handling_new_types", type: "bool" },
   "updates.videoGrabberEnabled": { pref: "homura.videoGrabber.enabled", type: "bool" },

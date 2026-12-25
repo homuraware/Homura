@@ -140,6 +140,20 @@ export class SiteEnhancementsChild extends JSWindowActorChild {
     if (!win || !doc || win !== win.top) return;
 
     const url = doc.location?.href || "";
+    if (isLoaded) {
+      try {
+        const scripts = doc.scripts ? doc.scripts.length : doc.querySelectorAll("script").length;
+        const images = doc.images ? doc.images.length : doc.querySelectorAll("img").length;
+        this.sendAsyncMessage("HomuraSite:ReportAssetCounts", {
+          scripts,
+          images,
+          url,
+        });
+      } catch {
+        // Ignore detached document
+      }
+    }
+
     if (!/^https?:/i.test(url)) return;
 
     const cfg = await this.sendQuery("HomuraSite:GetConfig");

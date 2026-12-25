@@ -53,6 +53,13 @@ function Update-VersionConstants([string]$newVer) {
     $htmlTxt = [regex]::Replace($htmlTxt, '(<strong id="current-version-label">)[^<]*(</strong>)', "`${1}$newVer`${2}", 1)
     [System.IO.File]::WriteAllText($settingsHtml, $htmlTxt, (New-Object System.Text.UTF8Encoding($false)))
 
+    $legalHtml = Join-Path $RepoRoot "browser\homura\pages\legal\homura-legal.xhtml"
+    if (Test-Path -LiteralPath $legalHtml) {
+        $legalTxt = [System.IO.File]::ReadAllText($legalHtml, (New-Object System.Text.UTF8Encoding($false)))
+        $legalTxt = [regex]::Replace($legalTxt, '(<span[^>]*id="hl-version-badge"[^>]*>)Homura [^<]*(</span>)', "`${1}Homura $newVer`${2}", 1)
+        [System.IO.File]::WriteAllText($legalHtml, $legalTxt, (New-Object System.Text.UTF8Encoding($false)))
+    }
+
     $setupCs = Join-Path $RepoRoot "installer\HomuraSetup.cs"
     if (Test-Path -LiteralPath $setupCs) {
         $csTxt = [System.IO.File]::ReadAllText($setupCs, (New-Object System.Text.UTF8Encoding($false)))

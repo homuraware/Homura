@@ -43,8 +43,13 @@ export class AntiAIShieldParent extends JSWindowActorParent {
     if (message.name === "HomuraAntiAI:ReportBlocked") {
       const browser = this.browsingContext?.top?.embedderElement;
       if (browser) {
-        const current = Number(browser.getAttribute("homura-ai-blocked") || 0);
-        browser.setAttribute("homura-ai-blocked", String(current + (message.data?.count || 0)));
+        const next = Number(browser.getAttribute("homura-ai-blocked") || 0) + (message.data?.count || 0);
+        browser.setAttribute("homura-ai-blocked", String(next));
+        browser.ownerGlobal?.dispatchEvent?.(
+          new browser.ownerGlobal.CustomEvent("HomuraAiBlocked", {
+            detail: { browser, count: next },
+          })
+        );
       }
     }
     return null;

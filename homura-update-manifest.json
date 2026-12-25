@@ -1,31 +1,31 @@
 {
     "schema":  1,
-    "version":  "0.9.0-beta.1",
+    "version":  "0.9.1-beta.2",
     "geckoVersion":  "140.17.1",
-    "title":  "Homura v0.9.0-beta.1",
+    "title":  "Homura v0.9.1-beta.2",
     "channel":  "beta",
     "mandatorySecurity":  false,
     "minSafeVersion":  "",
     "securityAdvisory":  "",
-    "releaseNotes":  "Homura 0.9.0-beta.1 wireless update package.",
-    "publishedAt":  "2026-12-22T02:49:00.4398494Z",
-    "htmlUrl":  "https://github.com/homuraware/Homura/releases/tag/v0.9.0-beta.1",
+    "releaseNotes":  "Homura 0.9.1-beta.2: Split Stop/Reload \u0026 Flame Throbbers, 24px Bottom Telemetry Status Bar, Multi-Profile Switcher \u0026 Guest Window, Dedicated view-source \u0026 Page Info Media Cache + Bulk Save, and Working about:legal Buttons.",
+    "publishedAt":  "2026-12-25T18:48:04.3651234Z",
+    "htmlUrl":  "https://github.com/homuraware/Homura/releases/tag/v0.9.1-beta.2",
     "packages":  {
                      "hotfix":  {
                                     "name":  "Homura-Hotfix-win64.zip",
-                                    "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.0-beta.1/Homura-Hotfix-win64.zip",
-                                    "sha256":  "aa3871eda06bf92b004f2993cb0ccb0092e47ec481a95956d042e0479af05c05",
-                                    "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.0-beta.1/Homura-Hotfix-win64.zip.sha256",
-                                    "size":  24317337,
+                                    "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.2/Homura-Hotfix-win64.zip",
+                                    "sha256":  "c1ab20ba4d6a2ef86b3713e6425a161015b843504d6d78599027282dd79040fb",
+                                    "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.2/Homura-Hotfix-win64.zip.sha256",
+                                    "size":  24348286,
                                     "requiresBaseVersion":  "140.17.1",
                                     "minCompatibleVersion":  ""
                                 },
                      "full":  {
                                   "name":  "Homura-Portable-win64.zip",
-                                  "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.0-beta.1/Homura-Portable-win64.zip",
-                                  "sha256":  "823b93dcbf68848870cddcbad3357197d695dabcd5d07f8d40d12f5a98505a3f",
-                                  "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.0-beta.1/Homura-Portable-win64.zip.sha256",
-                                  "size":  104149792
+                                  "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.2/Homura-Portable-win64.zip",
+                                  "sha256":  "e4236e9ef0ba61202c15fd7d49c0f8c892017051f2ab46de39ca32f0cf70881e",
+                                  "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.2/Homura-Portable-win64.zip.sha256",
+                                  "size":  104180741
                               }
                  }
 }

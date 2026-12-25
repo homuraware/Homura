@@ -33,6 +33,7 @@ import {
   wmoWeatherInfo,
 } from "resource://homura/shared/startpage-core.mjs";
 import { ThemeForge } from "resource://homura/ThemeForge.sys.mjs";
+import { HomuraProfiles } from "resource://homura/HomuraProfiles.sys.mjs";
 import { sanitizeTheme } from "resource://homura/shared/theme-core.mjs";
 import { HomuraUpdater } from "resource://homura/HomuraUpdater.sys.mjs";
 import { BurnerTabs } from "resource://homura/BurnerTabs.sys.mjs";
@@ -451,6 +452,11 @@ export class HomuraPagesParent extends JSWindowActorParent {
     out.appearance.toolbarButtons = parsePinnedToolbarButtons(
       Services.prefs.getStringPref("homura.ui.toolbarButtons", DEFAULT_PINNED_TOOLBAR_BUTTONS.join(","))
     );
+    try {
+      out.appearance.showPickerOnStartup = HomuraProfiles.getShowPickerOnStartup();
+    } catch {
+      out.appearance.showPickerOnStartup = Services.prefs.getBoolPref("homura.profiles.showPickerOnStartup", false);
+    }
     out.updates.currentVersion = HOMURA_VERSION;
     out.updates.defaultSearch = Services.prefs.getStringPref("homura.search.default", "Startpage");
     out.updates.aboutConfigUnlocked = !Services.prefs.getBoolPref("browser.aboutConfig.showWarning", true);
@@ -517,6 +523,13 @@ export class HomuraPagesParent extends JSWindowActorParent {
       }
       if ("atmosphericMenus" in payload.appearance) {
         ThemeForge.applyToAllWindows();
+      }
+      if ("showPickerOnStartup" in payload.appearance) {
+        try {
+          HomuraProfiles.setShowPickerOnStartup(Boolean(payload.appearance.showPickerOnStartup));
+        } catch {
+          Services.prefs.setBoolPref("homura.profiles.showPickerOnStartup", Boolean(payload.appearance.showPickerOnStartup));
+        }
       }
     }
     if (payload.updates) {

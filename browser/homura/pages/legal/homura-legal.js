@@ -59,7 +59,7 @@ function bindRoutes() {
   document.querySelectorAll("[data-hl-route]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const route = btn.dataset.hlRoute;
-      if (route) HomuraBridge.openRoute(route);
+      if (route) HomuraBridge.openInternalTab(route);
     });
   });
 }

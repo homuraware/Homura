@@ -73,7 +73,7 @@ const DEFAULT_SETTINGS = {
   },
   updates: {
     mode: "security_auto",
-    currentVersion: "0.9.0-beta.1 (Gecko Engine)",
+    currentVersion: "0.9.1-beta.2 (Gecko Engine)",
     lastChecked: "Never (Auto security checks active)",
     defaultSearch: "Startpage",
     downloadAskAlways: true,

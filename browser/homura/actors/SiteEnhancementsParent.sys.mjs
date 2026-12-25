@@ -38,6 +38,23 @@ export class SiteEnhancementsParent extends JSWindowActorParent {
         TimeTravelEngine.reportSoftArchiveMiss(browser, message.data?.url || "");
       }
     }
+    if (message.name === "HomuraSite:ReportAssetCounts") {
+      const browser = this.browsingContext?.top?.embedderElement;
+      if (browser) {
+        const counts = {
+          scripts: Math.max(0, Number(message.data?.scripts) || 0),
+          images: Math.max(0, Number(message.data?.images) || 0),
+          url: String(message.data?.url || ""),
+        };
+        browser.__homuraAssetCounts = counts;
+        const chromeWin = browser.ownerGlobal;
+        chromeWin?.dispatchEvent?.(
+          new chromeWin.CustomEvent("HomuraAssetCounts", {
+            detail: { browser, ...counts },
+          })
+        );
+      }
+    }
     return null;
   }
 }

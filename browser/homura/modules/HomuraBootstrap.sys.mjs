@@ -13,6 +13,9 @@ import { TimeTravelEngine } from "resource://homura/TimeTravelEngine.sys.mjs";
 import { HomuraVideoGrabber } from "resource://homura/HomuraVideoGrabber.sys.mjs";
 import { HomuraUpdater } from "resource://homura/HomuraUpdater.sys.mjs";
 import { initWindowUpdaterUi } from "resource://homura/HomuraUpdaterUi.sys.mjs";
+import { initPageInfoEnhancements } from "resource://homura/PageInfoEnhancer.sys.mjs";
+import { initStatusAndProgress, updateStatusBarRamTotal } from "resource://homura/HomuraStatusAndProgress.sys.mjs";
+import { HomuraProfiles, initProfilesUi } from "resource://homura/HomuraProfiles.sys.mjs";
 import { resolveSocialVideoTarget } from "resource://homura/shared/video-grabber-core.mjs";
 import {
   applyWorkspaceVisibility,
@@ -65,6 +68,10 @@ function initAuxiliaryChromeWindow(win) {
   win.__homuraAuxChromeInitialized = true;
   ensureChromeStylesheet();
   ThemeForge.applyToWindow(win);
+  const href = win.document?.documentURI || win.location?.href || "";
+  if (href.startsWith("chrome://browser/content/pageinfo/")) {
+    initPageInfoEnhancements(win);
+  }
 
   const auxObserver = {
     observe(_s, topic, data) {
@@ -330,6 +337,7 @@ function closeAllPopovers(win) {
     "homura-workspaces-drawer",
     "homura-downloads-drawer",
     "homura-timetravel-drawer",
+    "homura-profile-drawer",
     "homura-cmd-palette",
   ]) {
     const el = doc.getElementById(id);
@@ -2504,8 +2512,13 @@ export const HomuraBootstrap = {
     const thermal = new TabThermalEngine(win, monitor);
     const badges = new TabRamBadgeController(win, thermal);
 
-    monitor.onUpdate = (snapshot) => badges.applySnapshot(snapshot);
+    monitor.onUpdate = (snapshot) => {
+      badges.applySnapshot(snapshot);
+      updateStatusBarRamTotal(win, snapshot?.totalLabel);
+    };
     mountToolbarControls(win, thermal);
+    initStatusAndProgress(win);
+    initProfilesUi(win, closeAllPopovers);
     initWorkspacesAndUndo(win, thermal);
     mountTabContextMenu(win, thermal);
     mountPageContextMenu(win);
@@ -2575,7 +2588,7 @@ export const HomuraBootstrap = {
     };
     win.gBrowser?.tabContainer?.addEventListener("TabSelect", onTabSelect);
 
-    win.HomuraRuntime = { monitor, thermal, badges, ThemeForge, BurnerTabs, HomuraUpdater };
+    win.HomuraRuntime = { monitor, thermal, badges, ThemeForge, BurnerTabs, HomuraUpdater, HomuraProfiles };
     initWindowUpdaterUi(win);
     win.addEventListener(
       "unload",

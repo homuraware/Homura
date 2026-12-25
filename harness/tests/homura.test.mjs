@@ -134,6 +134,24 @@ import {
   resolveWorkspaceTabVisibility,
 } from "../../browser/homura/shared/workspaces-core.mjs";
 import {
+  classifyConnectionPhase,
+  classifySecurityBadge,
+  computeSmoothedRate,
+  DEFAULT_STALL_THRESHOLD_MS,
+  formatTelemetryStatusUrl,
+  formatTransferRate,
+} from "../../browser/homura/shared/telemetry-core.mjs";
+import {
+  addProfileToRegistry,
+  createInitialRegistry,
+  normalizeRegistry,
+  removeProfileFromRegistry,
+  shouldShowStartupPicker,
+  slugifyProfileId,
+  updateProfileInRegistry,
+} from "../../browser/homura/shared/profiles-core.mjs";
+import { parseCacheHeadersText } from "../../browser/homura/modules/PageInfoEnhancer.sys.mjs";
+import {
   DEFAULT_PINNED_TOOLBAR_BUTTONS,
   parsePinnedToolbarButtons,
   TOOLBAR_BUTTON_DEFS,
@@ -1435,4 +1453,88 @@ test("GitHub Push Updater: semver, security detection, dual-tier package selecti
     "hotfix"
   );
   assert.deepEqual(filtered, ["homura/browser/omni.ja", "LICENSE"]);
+});
+
+test("0.9.1-beta.2 Telemetry Core & Page Info Cache Parsing", () => {
+  assert.equal(formatTransferRate(0), "0 B/s");
+  assert.equal(formatTransferRate(842), "842 B/s");
+  assert.equal(formatTransferRate(4096), "4.0 KB/s");
+  assert.equal(formatTransferRate(3 * 1024 * 1024), "3.00 MB/s");
+
+  const smoothed = computeSmoothedRate(1000, 11000, 500, 10000);
+  assert.ok(smoothed > 10000 && smoothed < 25000);
+
+  const now = 10000;
+  assert.equal(classifyConnectionPhase({ busy: false, progress: false, lastActivityAt: 0, now }), "idle");
+  assert.equal(classifyConnectionPhase({ busy: true, progress: false, lastActivityAt: now - 500, now }), "negotiating");
+  assert.equal(classifyConnectionPhase({ busy: true, progress: true, lastActivityAt: now - 200, now }), "transferring");
+  assert.equal(
+    classifyConnectionPhase({
+      busy: true,
+      progress: true,
+      lastActivityAt: now - DEFAULT_STALL_THRESHOLD_MS - 100,
+      now,
+    }),
+    "stalled"
+  );
+
+  assert.equal(classifySecurityBadge(0x4, "https://example.com").label, "HTTPS TLS");
+  assert.equal(classifySecurityBadge(0x2, "https://mixed.example").tone, "warn");
+  assert.equal(classifySecurityBadge(0, "about:settings").label, "Internal");
+  assert.equal(classifySecurityBadge(0x4, "data:text/html,hi").label, "Internal");
+  assert.equal(formatTelemetryStatusUrl("\u202ehttps://example.com/path "), "https://example.com/path");
+
+  const parsedHeaders = parseCacheHeadersText(
+    "HTTP/2 200\r\ncache-control: public, max-age=3600\r\netag: \"abc123\"\r\nexpires: Wed, 21 Oct 2026 07:28:00 GMT\r\n"
+  );
+  assert.ok(parsedHeaders.includes("Cache-Control: public, max-age=3600"));
+  assert.ok(parsedHeaders.includes('ETag: "abc123"'));
+  assert.ok(parsedHeaders.includes("Expires:"));
+});
+
+test("0.9.1-beta.2 Multi-Profile Registry & about:legal Internal Routes", () => {
+  const reg0 = createInitialRegistry({ primaryPath: "F:\\Homura-Portable\\data\\profile", now: 1000 });
+  assert.equal(reg0.profiles.length, 1);
+  assert.equal(reg0.profiles[0].isPrimary, true);
+  assert.equal(reg0.profiles[0].name, "Primary");
+
+  // Preserves existing Primary profile case-insensitively on Windows paths
+  const normalized = normalizeRegistry(reg0, "f:\\homura-portable\\data\\profile\\", 2000);
+  assert.equal(normalized.profiles.length, 1);
+  assert.equal(normalized.activeId, "primary");
+
+  assert.equal(slugifyProfileId("Guest", []), "guest-2");
+  assert.equal(slugifyProfileId("Work Profile", ["work-profile"]), "work-profile-2");
+
+  const added = addProfileToRegistry(normalized, {
+    name: "Work",
+    avatar: "shield",
+    baseProfilesDir: "F:\\Homura-Portable\\data\\profiles",
+    now: 3000,
+  });
+  assert.equal(added.registry.profiles.length, 2);
+  assert.equal(added.created.id, "work");
+  assert.equal(added.created.path, "F:\\Homura-Portable\\data\\profiles\\work");
+
+  const renamed = updateProfileInRegistry(added.registry, "work", { name: "Studio", avatar: "bolt" });
+  assert.equal(renamed.profiles[1].name, "Studio");
+  assert.equal(renamed.profiles[1].avatar, "bolt");
+
+  // Primary cannot be removed; secondary cannot be removed if active
+  assert.equal(removeProfileFromRegistry(renamed, "primary").ok, false);
+  assert.equal(removeProfileFromRegistry(renamed, "work", added.created.path).ok, false);
+  const removed = removeProfileFromRegistry(renamed, "work", reg0.profiles[0].path);
+  assert.equal(removed.ok, true);
+  assert.equal(removed.registry.profiles.length, 1);
+
+  assert.equal(shouldShowStartupPicker({ ...renamed, showPickerOnStartup: true }, "primary", { isGuest: true, now: 5000 }), false);
+  assert.equal(shouldShowStartupPicker({ ...renamed, showPickerOnStartup: true, skipStartupPickerUntil: 9000, skipProfileId: "primary" }, "primary", { now: 5000 }), false);
+  assert.equal(shouldShowStartupPicker({ ...renamed, showPickerOnStartup: true, skipStartupPickerUntil: 1000 }, "primary", { now: 5000 }), true);
+
+  const rootDir = path.resolve(__dirname, "../..");
+  const legalJs = fs.readFileSync(path.join(rootDir, "browser/homura/pages/legal/homura-legal.js"), "utf-8");
+  const legalXhtml = fs.readFileSync(path.join(rootDir, "browser/homura/pages/legal/homura-legal.xhtml"), "utf-8");
+  assert.ok(legalXhtml.includes('data-hl-route="about:settings#privacy"'));
+  assert.ok(legalXhtml.includes('data-hl-route="about:policies"'));
+  assert.ok(legalJs.includes("HomuraBridge.openInternalTab(route)"));
 });

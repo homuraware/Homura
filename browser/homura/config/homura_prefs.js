@@ -209,3 +209,8 @@ pref("extensions.getAddons.discovery.api_url", "");
 pref("homura.thermal.ramCeilingMb", 2048);
 pref("homura.ui.atmosphericMenus", true);
 pref("widget.windows.mica.popups", 0);
+pref("view_source.tab", false);
+pref("browser.menu.showViewImageInfo", true);
+pref("homura.ui.splitStopReload", true);
+pref("homura.ui.statusBar.enabled", true);
+pref("homura.profiles.showPickerOnStartup", false);
