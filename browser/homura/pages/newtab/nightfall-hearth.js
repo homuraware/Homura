@@ -33,6 +33,21 @@ let tourIndex = 0;
 let visibleNewsCount = 9;
 let lastBriefingData = null;
 let deepFetchDone = false;
+let startedHiddenForPreload = Boolean(document.hidden);
+let startConfigInitialized = false;
+
+function isTourHash(hash) {
+  return hash === "#tour" || hash === "#welcome";
+}
+
+function stripTourHashFromLocation() {
+  if (!isTourHash(window.location.hash)) return;
+  try {
+    history.replaceState(null, "", window.location.href.split("#")[0]);
+  } catch {
+    // ignore history state restrictions on internal URLs
+  }
+}
 let briefingReqSeq = 0;
 let isLoadingMoreNews = false;
 
@@ -1101,6 +1116,10 @@ async function openWelcomeTour() {
 
 async function initStartConfigAndTour() {
   startConfig = await HomuraBridge.getStartConfigAsync();
+  startConfigInitialized = true;
+  if (!document.hidden) {
+    startedHiddenForPreload = false;
+  }
   const inferred = inferCityFromTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   if (!startConfig.city) {
     startConfig.city = inferred.city;
@@ -1117,8 +1136,10 @@ async function initStartConfigAndTour() {
   const regionInput = document.getElementById("weather-region-input");
   if (regionInput) regionInput.value = startConfig.region || "";
 
-  if (!startConfig.welcomeCompleted && !startConfig.tourDismissedThisLaunch) {
-    openWelcomeTour();
+  const forceTour = isTourHash(window.location.hash);
+  if (forceTour || (!startConfig.welcomeCompleted && !startConfig.tourDismissedThisLaunch)) {
+    await openWelcomeTour();
+    stripTourHashFromLocation();
   } else if (window.location.hash === "#news-feeds") {
     document.getElementById("news-customize-btn")?.click();
   }
@@ -1796,14 +1817,17 @@ function bindActions() {
 
   document.getElementById("tour-import-auto-btn")?.addEventListener("click", async () => {
     const st = document.getElementById("tour-import-status");
-    if (st) st.textContent = "Checking local Chrome / Edge / Brave profiles…";
+    if (st) st.textContent = "Scanning local Chrome, Edge, Brave, Opera, Vivaldi & Gecko profiles…";
     const res = await HomuraBridge.importBrowserDataAsync({ kind: "autodetect" });
     if (st) {
-      st.textContent = res.importedCount > 0
-        ? `Imported ${res.importedCount} bookmarks (${res.sourcesDetected?.join(", ") || "ready"}) into Bookmarks!`
+      const c = res.counts || {};
+      const total = res.importedCount || 0;
+      const searchTotal = (c.searchHistory || 0) + (c.formData || 0);
+      st.textContent = total > 0
+        ? `Imported ${c.bookmarks || 0} bookmarks, ${c.passwords || 0} logins, ${searchTotal} searches (${res.sourcesDetected?.join(" · ") || "ready"}) cleanly!`
         : res.totalFound > 0
-          ? "Those Chrome/Edge bookmarks are already in Homura."
-          : "No local Chrome/Edge/Brave profile found — click Import .html File instead.";
+          ? "Your existing browser bookmarks, logins & searches are already in Homura."
+          : "No local external browser profile found — import files anytime in Settings.";
     }
   });
   const tourImportFile = document.getElementById("tour-import-file");
@@ -1892,13 +1916,33 @@ function bindActions() {
   };
 
   window.addEventListener("pagehide", () => HomuraBridge.setTourSpotlight(null));
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) HomuraBridge.setTourSpotlight(null);
-    else {
-      const modal = document.getElementById("welcome-modal");
-      if (modal && !modal.classList.contains("hidden")) {
-        HomuraBridge.setTourSpotlight(TOUR_STEPS[tourIndex]?.spotlight || null);
+  window.addEventListener("hashchange", async () => {
+    if (isTourHash(window.location.hash)) {
+      await openWelcomeTour();
+      stripTourHashFromLocation();
+    } else if (window.location.hash === "#news-feeds") {
+      document.getElementById("news-customize-btn")?.click();
+    }
+  });
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden) {
+      HomuraBridge.setTourSpotlight(null);
+      return;
+    }
+    if (startedHiddenForPreload && startConfigInitialized) {
+      startedHiddenForPreload = false;
+      const modalEl = document.getElementById("welcome-modal");
+      if (modalEl && modalEl.classList.contains("hidden")) {
+        const latest = await HomuraBridge.getStartConfigAsync();
+        startConfig = latest;
+        if (!latest.welcomeCompleted && !latest.tourDismissedThisLaunch) {
+          await openWelcomeTour();
+        }
       }
+    }
+    const modal = document.getElementById("welcome-modal");
+    if (modal && !modal.classList.contains("hidden")) {
+      HomuraBridge.setTourSpotlight(TOUR_STEPS[tourIndex]?.spotlight || null);
     }
   });
 

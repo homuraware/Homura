@@ -4,7 +4,7 @@
  * HomuraUpdaterUi, and automated unit tests.
  */
 
-export const HOMURA_VERSION = "0.9.1-beta.3";
+export const HOMURA_VERSION = "0.9.1-beta.4";
 export const HOMURA_GECKO_BASE = "140.17.1";
 export const HOMURA_NEWTAB_URL = "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml";
 export const DEFAULT_GITHUB_REPO = "homuraware/Homura";
@@ -369,6 +369,26 @@ export const SETTINGS_PREF_MAP = Object.freeze({
  * remote release markdown has no detailed bullet list.
  */
 export const RELEASE_CHANGELOG = Object.freeze({
+  "0.9.1-beta.4": {
+    title: "Welcome Tour Replay Fix & Updater Reliability",
+    highlights: [
+      {
+        tag: "FIX",
+        title: "Launch Welcome Tour Fixed After Dismissing Onboarding",
+        body: "Clicking Launch Welcome Tour inside Settings -> Updates & Backup now always opens the interactive Welcome Tour cleanly even after selecting Don't show again or Not now.",
+      },
+      {
+        tag: "IMPORTER",
+        title: "Unified Welcome Tour Auto-Import Summary",
+        body: "Updated the Welcome Tour quick importer to reflect bookmarks, logins, and search history imported across Edge, Chrome, Brave, Opera, Vivaldi, and Gecko profiles.",
+      },
+      {
+        tag: "0.9.1-BETA",
+        title: "Multi-Browser Importer, What's New Popup & Status Telemetry",
+        body: "Includes full 0.9.1-beta features: Theme Forge What's New release popup, Multi-Profile switcher & Guest Window, persistent 24px Status Telemetry Bar, Split Stop/Reload Flame throbbers, and working about:legal actions.",
+      },
+    ],
+  },
   "0.9.1-beta.3": {
     title: "What's New Upgrade Popup & Full Browser Importer",
     highlights: [

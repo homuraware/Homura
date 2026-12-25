@@ -166,7 +166,7 @@ async function replayTour() {
     welcomeCompleted: false,
     tourDismissedThisLaunch: false,
   });
-  HomuraBridge.openRoute("about:newtab");
+  HomuraBridge.openRoute("about:newtab#tour");
 }
 
 function bindActions() {

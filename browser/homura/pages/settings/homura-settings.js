@@ -289,8 +289,11 @@ function bindEvents() {
   });
 
   document.getElementById("replay-welcome-btn")?.addEventListener("click", async () => {
-    await HomuraBridge.saveStartConfigAsync({ welcomeCompleted: false });
-    HomuraBridge.openInternalTab("about:newtab");
+    await HomuraBridge.saveStartConfigAsync({
+      welcomeCompleted: false,
+      tourDismissedThisLaunch: false,
+    });
+    HomuraBridge.openInternalTab("about:newtab#tour");
   });
 
   document.getElementById("view-whats-new-btn")?.addEventListener("click", () => {

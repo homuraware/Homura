@@ -1743,3 +1743,33 @@ test("0.9.1-beta.3 Cross-Browser Importer Helpers & NSS key4 PBES2 / 3DES Decryp
   const decAes = await decryptNssLoginField(Buffer.from(aesLoginAsn1).toString("base64"), unlockedBoth);
   assert.equal(decAes, "Aes256L0gin!");
 });
+
+test("Launch Welcome Tour resets dismissal flags, bypasses preloaded newtab, and has 0.9.1-beta.4 notes", () => {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const settingsJs = fs.readFileSync(
+    path.join(repoRoot, "browser", "homura", "pages", "settings", "homura-settings.js"),
+    "utf8"
+  );
+  assert.match(settingsJs, /replay-welcome-btn/);
+  assert.match(settingsJs, /welcomeCompleted:\s*false[\s\S]{0,60}tourDismissedThisLaunch:\s*false/);
+  assert.match(settingsJs, /openInternalTab\(["']about:newtab#tour["']\)/);
+
+  const welcomeJs = fs.readFileSync(
+    path.join(repoRoot, "browser", "homura", "pages", "welcome", "homura-welcome.js"),
+    "utf8"
+  );
+  assert.match(welcomeJs, /openRoute\(["']about:newtab#tour["']\)/);
+
+  const newtabJs = fs.readFileSync(
+    path.join(repoRoot, "browser", "homura", "pages", "newtab", "nightfall-hearth.js"),
+    "utf8"
+  );
+  assert.match(newtabJs, /function isTourHash/);
+  assert.match(newtabJs, /addEventListener\(["']hashchange["']/);
+  assert.match(newtabJs, /startedHiddenForPreload/);
+  assert.match(newtabJs, /searchTotal/);
+
+  const beta4Notes = getBuiltinReleaseChangelog("0.9.1-beta.4");
+  assert.equal(beta4Notes.version, "0.9.1-beta.4");
+  assert.ok(Array.isArray(beta4Notes.highlights) && beta4Notes.highlights.length >= 2);
+});
