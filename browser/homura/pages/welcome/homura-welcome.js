@@ -147,15 +147,17 @@ function bindStepper() {
 
 async function triggerAutoImport() {
   const st = document.getElementById("hw-import-status");
-  if (st) st.textContent = "Scanning local Chrome, Edge & Brave profiles…";
+  if (st) st.textContent = "Scanning local Chrome, Edge, Brave & Gecko profiles…";
   const res = await HomuraBridge.importBrowserDataAsync({ kind: "autodetect" });
   if (st) {
+    const c = res.counts || {};
+    const total = res.importedCount || 0;
     st.textContent =
-      res.importedCount > 0
-        ? `Imported ${res.importedCount} bookmarks (${res.sourcesDetected?.join(", ") || "ready"}) cleanly!`
+      total > 0
+        ? `Imported ${c.bookmarks || 0} bookmarks, ${c.passwords || 0} logins (${res.sourcesDetected?.join(", ") || "ready"}) cleanly!`
         : res.totalFound > 0
-          ? "Your existing Chrome / Edge bookmarks are already imported."
-          : "No local Chrome/Edge/Brave profile found — import an .html file anytime in Settings.";
+          ? "Your existing browser bookmarks & logins are already synced cleanly!"
+          : "No external browser profile found — import files anytime in Settings.";
   }
 }
 

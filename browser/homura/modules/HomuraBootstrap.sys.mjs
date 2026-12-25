@@ -63,6 +63,57 @@ let windowHooksRegistered = false;
 
 const AUX_CHROME_DOC_RE = /^(?:chrome:\/\/(?:browser\/content\/places\/|devtools\/|browser\/content\/pageinfo\/|global\/content\/(?:print\.html|(?:common|select)Dialog\.xhtml)|pippki\/|browser\/content\/aboutDialog\.xhtml)|about:devtools-toolbox)/i;
 
+function routeImportWizardToHomura(sourceWin) {
+  const browserWin =
+    Services.wm.getMostRecentWindow("navigator:browser") ||
+    sourceWin?.opener?.top ||
+    sourceWin;
+  if (typeof browserWin?.switchToTabHavingURI === "function") {
+    browserWin.switchToTabHavingURI("about:settings#general-migrate", true, {
+      ignoreFragment: "whenComparingAndReplace",
+      triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+    });
+    browserWin.focus?.();
+  } else {
+    browserWin?.openTrustedLinkIn?.("about:settings#general-migrate", "tab");
+    browserWin?.focus?.();
+  }
+}
+
+function hookMigrationWizardRedirects(win) {
+  try {
+    if (win?.MigrationUtils && !win.MigrationUtils.__homuraRedirected) {
+      win.MigrationUtils.__homuraRedirected = true;
+      win.MigrationUtils.showMigrationWizard = () => {
+        routeImportWizardToHomura(win);
+        return Promise.resolve();
+      };
+    }
+    const doc = win?.document;
+    for (const cmdId of [
+      "cmd_file_importFromAnotherBrowser",
+      "cmd_help_importFromAnotherBrowser",
+      "placesCmd_importFromBrowser",
+    ]) {
+      const el = doc?.getElementById(cmdId);
+      if (el && !el.__homuraImportHooked) {
+        el.__homuraImportHooked = true;
+        el.addEventListener(
+          "command",
+          (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            routeImportWizardToHomura(win);
+          },
+          true
+        );
+      }
+    }
+  } catch {
+    // Safe fallback outside full chrome container
+  }
+}
+
 function initAuxiliaryChromeWindow(win) {
   if (!win || win.__homuraAuxChromeInitialized) return;
   win.__homuraAuxChromeInitialized = true;
@@ -71,6 +122,9 @@ function initAuxiliaryChromeWindow(win) {
   const href = win.document?.documentURI || win.location?.href || "";
   if (href.startsWith("chrome://browser/content/pageinfo/")) {
     initPageInfoEnhancements(win);
+  }
+  if (href.startsWith("chrome://browser/content/places/")) {
+    hookMigrationWizardRedirects(win);
   }
 
   const auxObserver = {
@@ -2519,6 +2573,7 @@ export const HomuraBootstrap = {
     mountToolbarControls(win, thermal);
     initStatusAndProgress(win);
     initProfilesUi(win, closeAllPopovers);
+    hookMigrationWizardRedirects(win);
     initWorkspacesAndUndo(win, thermal);
     mountTabContextMenu(win, thermal);
     mountPageContextMenu(win);

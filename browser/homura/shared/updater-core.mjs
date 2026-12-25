@@ -4,7 +4,7 @@
  * HomuraUpdaterUi, and automated unit tests.
  */
 
-export const HOMURA_VERSION = "0.9.1-beta.2";
+export const HOMURA_VERSION = "0.9.1-beta.3";
 export const HOMURA_GECKO_BASE = "140.17.1";
 export const HOMURA_NEWTAB_URL = "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml";
 export const DEFAULT_GITHUB_REPO = "homuraware/Homura";
@@ -363,3 +363,196 @@ export const SETTINGS_PREF_MAP = Object.freeze({
   "performance.restoreNonBurnerSession": { pref: "homura.session.restoreNonBurner", type: "bool" },
   "privacy.clearDownloadsOnExit": { pref: "homura.downloads.clearOnExit", type: "bool" },
 });
+
+/**
+ * Bundled release highlights shown on Setup/Portable version upgrades or when
+ * remote release markdown has no detailed bullet list.
+ */
+export const RELEASE_CHANGELOG = Object.freeze({
+  "0.9.1-beta.3": {
+    title: "What's New Upgrade Popup & Full Browser Importer",
+    highlights: [
+      {
+        tag: "IMPORTER",
+        title: "Full Multi-Browser Bookmarks, Passwords, History & Search Importer",
+        body: "Fixed cross-browser migration in Settings and File/Bookmarks menus: import bookmarks, logins/passwords, browsing history, search history, and form autofill from Edge, Chrome, Brave, Opera, Vivaldi, and Firefox profiles — even while open.",
+      },
+      {
+        tag: "RELEASE UI",
+        title: "On-Theme What's New Popup After Updates",
+        body: "Whenever Homura finishes a wireless hotfix, Setup upgrade, or version update, an interactive Theme Forge-styled card showcases the new features and patch notes automatically (re-open anytime in Settings -> Updates).",
+      },
+      {
+        tag: "0.9.1-BETA",
+        title: "Multi-Profile Switcher, Status Telemetry Bar & Flame Throbbers",
+        body: "Includes isolated Profiles & Guest Window, persistent 24px Status Telemetry Bar, Split Stop/Reload with DNS/TLS Flame throbbers, Page Info Media Cache + Bulk Save, and working about:legal buttons.",
+      },
+    ],
+  },
+  "0.9.1-beta.2": {
+    title: "Profiles, Status Telemetry Bar & Flame Throbbers",
+    highlights: [
+      {
+        tag: "PROFILES",
+        title: "Multi-Profile Switcher & Guest Window",
+        body: "Create isolated profiles with custom avatars beside the main menu, keep Portable data/profile as Primary, and open auto-wiping Guest windows.",
+      },
+      {
+        tag: "STATUS BAR",
+        title: "Persistent 24px Bottom Telemetry Bar",
+        body: "Shows full unwrapped hover URLs, HTTPS TLS status, active script & image counts, live transfer speed, Anti-AI Shield status, and total RAM.",
+      },
+      {
+        tag: "PROGRESS",
+        title: "Split Stop/Reload & Connection Flame Throbbers",
+        body: "Dedicated Stop and Reload buttons plus Flame tab & toolbar throbbers distinguishing DNS/TLS negotiation, active transfer, and stalled connections.",
+      },
+      {
+        tag: "PAGE INFO",
+        title: "Standalone view-source & Page Info Media Cache + Bulk Save",
+        body: "Separate Source Viewer windows, View Image Info caching headers (Cache-Control, ETag, Expires), and 1-click Save All Media.",
+      },
+      {
+        tag: "LEGAL",
+        title: "Working about:legal Quick Actions",
+        body: "Open Privacy Settings and Inspect Active Policies buttons launch straight into about:settings#privacy and about:policies.",
+      },
+    ],
+  },
+});
+
+export function getBuiltinReleaseChangelog(version = HOMURA_VERSION) {
+  const clean = String(version || "").trim().replace(/^v/i, "");
+  if (clean && RELEASE_CHANGELOG[clean]) {
+    return { version: clean, ...RELEASE_CHANGELOG[clean] };
+  }
+  const latestKey = Object.keys(RELEASE_CHANGELOG)[0];
+  return latestKey
+    ? { version: clean || latestKey, ...RELEASE_CHANGELOG[latestKey] }
+    : { version: clean || HOMURA_VERSION, title: `Homura ${clean || HOMURA_VERSION}`, highlights: [] };
+}
+
+function inferHighlightTag(title, body, security = false) {
+  const text = `${title} ${body}`.toLowerCase();
+  if (security || /\b(?:cve-|security|vulnerability|patch|tls)\b/.test(text)) return "SECURITY";
+  if (/\b(?:profile|guest|avatar|picker)\b/.test(text)) return "PROFILES";
+  if (/\b(?:status bar|telemetry|transfer rate|hover url)\b/.test(text)) return "TELEMETRY";
+  if (/\b(?:throbber|stop|reload)\b/.test(text)) return "PROGRESS";
+  if (/\b(?:view-source|page info|media|image info|cache)\b/.test(text)) return "PAGE INFO";
+  if (/\b(?:legal|policy|policies|privacy)\b/.test(text)) return "PRIVACY";
+  if (/\b(?:fix|bug|crash|lag)\b/.test(text)) return "FIX";
+  return "FEATURE";
+}
+
+/**
+ * Parse Markdown release notes into concise feature highlight items, falling back
+ * to built-in release highlights when notes are plain or empty.
+ */
+export function parseReleaseNotesItems(releaseNotesText, version = HOMURA_VERSION, { security = false } = {}) {
+  const raw = String(releaseNotesText || "").trim();
+  const parsed = [];
+  if (raw) {
+    const lines = raw.split(/\r?\n/);
+    for (const line of lines) {
+      const m = line.match(/^\s*[-*•]\s+(.+)$/);
+      if (!m) continue;
+      const clean = m[1]
+        .replace(/`([^`]+)`/g, "$1")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .trim();
+      const boldSplit = clean.match(/^\*\*([^*]+)\*\*\s*(?:[:—–-]\s*(.*))?$/);
+      if (boldSplit) {
+        const title = boldSplit[1].replace(/\*\*/g, "").trim();
+        const body = (boldSplit[2] || "").replace(/\*\*/g, "").trim();
+        parsed.push({ tag: inferHighlightTag(title, body, security), title, body });
+        continue;
+      }
+      const colonIdx = clean.indexOf(":");
+      if (colonIdx > 3 && colonIdx < 68) {
+        const title = clean.slice(0, colonIdx).replace(/\*\*/g, "").trim();
+        const body = clean.slice(colonIdx + 1).replace(/\*\*/g, "").trim();
+        parsed.push({ tag: inferHighlightTag(title, body, security), title, body });
+      } else {
+        const text = clean.replace(/\*\*/g, "").trim();
+        parsed.push({ tag: inferHighlightTag(text, "", security), title: text, body: "" });
+      }
+      if (parsed.length >= 8) break;
+    }
+  }
+
+  if (parsed.length > 0) return parsed;
+
+  const builtin = getBuiltinReleaseChangelog(version);
+  if (raw) {
+    // Include single-line summary banner first if no bullet list existed, then builtin highlights
+    const summaryLine = raw
+      .replace(/^#+\s*/gm, "")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/\*\*/g, "")
+      .trim();
+    if (builtin.highlights?.length) {
+      return builtin.highlights;
+    }
+    if (summaryLine) {
+      return [{ tag: security ? "SECURITY" : "UPDATE", title: `Homura ${version}`, body: summaryLine }];
+    }
+  }
+  return builtin.highlights || [];
+}
+
+/**
+ * Determine whether the post-update What's New modal should display for a profile
+ * right after startup (covers both wireless update receipts AND Setup/Portable upgrades).
+ */
+export function shouldShowPostUpdateNotice({
+  currentVersion = HOMURA_VERSION,
+  lastSeenVersion = "",
+  welcomeCompleted = false,
+  isGuest = false,
+  receipt = null,
+} = {}) {
+  if (isGuest) return { show: false };
+
+  if (receipt && typeof receipt === "object" && receipt.version) {
+    const prev = String(receipt.previousVersion || lastSeenVersion || "").trim();
+    return {
+      show: true,
+      source: "receipt",
+      version: String(receipt.version || currentVersion).trim(),
+      previousVersion: prev,
+      mode: String(receipt.mode || "hotfix"),
+      security: Boolean(receipt.security),
+      securityAdvisory: String(receipt.securityAdvisory || "").trim(),
+      title: String(receipt.title || "").trim(),
+      releaseNotes: String(receipt.releaseNotes || "").trim(),
+      htmlUrl:
+        String(receipt.htmlUrl || "").trim() ||
+        `https://github.com/${DEFAULT_GITHUB_REPO}/releases/tag/v${receipt.version}`,
+    };
+  }
+
+  const prevVer = String(lastSeenVersion || "").trim();
+  const curVer = String(currentVersion || "").trim();
+  if (!curVer || !welcomeCompleted) {
+    return { show: false };
+  }
+
+  const upgraded = prevVer === "" || isNewerVersion(curVer, prevVer);
+  if (!upgraded) {
+    return { show: false };
+  }
+
+  const builtin = getBuiltinReleaseChangelog(curVer);
+  return {
+    show: true,
+    source: "version-upgrade",
+    version: curVer,
+    previousVersion: prevVer,
+    mode: "upgrade",
+    security: false,
+    securityAdvisory: "",
+    title: builtin.title || `Updated to Homura ${curVer}`,
+    releaseNotes: "",
+    htmlUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/tag/v${curVer}`,
+  };
+}

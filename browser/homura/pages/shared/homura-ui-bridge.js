@@ -73,7 +73,7 @@ const DEFAULT_SETTINGS = {
   },
   updates: {
     mode: "security_auto",
-    currentVersion: "0.9.1-beta.2 (Gecko Engine)",
+    currentVersion: "0.9.1-beta.3 (Gecko Engine)",
     lastChecked: "Never (Auto security checks active)",
     defaultSearch: "Startpage",
     downloadAskAlways: true,
@@ -438,6 +438,12 @@ export const HomuraBridge = {
     return { ok: false, error: "Desktop runtime required to apply wireless updates." };
   },
 
+  openWhatsNew() {
+    if (this.hasGeckoHost() && typeof window.HomuraHost.openWhatsNew === "function") {
+      window.HomuraHost.openWhatsNew().catch(() => {});
+    }
+  },
+
   loadStartConfigSync() {
     try {
       const raw = localStorage.getItem(START_CONFIG_STORAGE_KEY);
@@ -786,6 +792,28 @@ export const HomuraBridge = {
       }
     }
     return { ok: false, importedCount: 0, totalFound: 0 };
+  },
+
+  async discoverBrowserSourcesAsync() {
+    if (this.hasGeckoHost() && typeof window.HomuraHost.discoverBrowserSources === "function") {
+      try {
+        return await window.HomuraHost.discoverBrowserSources();
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  },
+
+  async runBrowserMigrationAsync(opts = {}) {
+    if (this.hasGeckoHost() && typeof window.HomuraHost.runBrowserMigration === "function") {
+      try {
+        return await window.HomuraHost.runBrowserMigration(opts);
+      } catch (err) {
+        return { ok: false, error: String(err), counts: {} };
+      }
+    }
+    return { ok: false, error: "Desktop runtime required for full browser migration.", counts: {} };
   },
 
   async getDefaultBrowserStateAsync() {

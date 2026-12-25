@@ -14,6 +14,7 @@ browser.jar:
   content/homura/shared/ember-flight.mjs           (shared/ember-flight.mjs)
   content/homura/shared/importer-core.mjs          (shared/importer-core.mjs)
   content/homura/shared/internals-core.mjs         (shared/internals-core.mjs)
+  content/homura/shared/nss-pbe.mjs                (shared/nss-pbe.mjs)
   content/homura/shared/profiles-core.mjs          (shared/profiles-core.mjs)
   content/homura/shared/ram-core.mjs               (shared/ram-core.mjs)
   content/homura/shared/recommended-addons-core.mjs (shared/recommended-addons-core.mjs)

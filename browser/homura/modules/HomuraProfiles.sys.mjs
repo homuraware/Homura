@@ -321,6 +321,8 @@ export const HomuraProfiles = {
     const userJs = guestDir.clone();
     userJs.append("user.js");
     const prefsText = [
+      'user_pref("homura.welcome.completed", true);',
+      'user_pref("homura.welcome.thanksShown", true);',
       'user_pref("homura.onboarding.completed", true);',
       'user_pref("homura.profile.isGuest", true);',
       'user_pref("homura.profile.name", "Guest");',

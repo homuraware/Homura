@@ -13,9 +13,11 @@ import {
   HOMURA_GECKO_BASE,
   HOMURA_VERSION,
   formatBytesCompact,
+  getBuiltinReleaseChangelog,
   isTrustedUpdateUrl,
   normalizeReleaseInfo,
   parseSha256Text,
+  shouldShowPostUpdateNotice,
   validateUpdateArchiveEntries,
 } from "resource://homura/shared/updater-core.mjs";
 
@@ -23,6 +25,7 @@ const PREF_MODE = "homura.updater.mode";
 const PREF_MANIFEST_URL = "homura.updater.manifestUrl";
 const PREF_LAST_CHECKED = "homura.updater.lastChecked";
 const PREF_DISMISSED_FEATURE_VER = "homura.updater.dismissedVersion";
+const PREF_LAST_SEEN_VERSION = "homura.updater.lastSeenVersion";
 
 const LAST_UPDATE_RECEIPT = "homura-last-update.json";
 
@@ -165,10 +168,15 @@ if ($mode -eq "full") {
 
 $receipt = @{
   version = [string]$job.version
+  previousVersion = [string]$job.previousVersion
   mode = $mode
   security = [bool]$job.security
+  securityAdvisory = [string]$job.securityAdvisory
+  title = [string]$job.title
+  releaseNotes = [string]$job.releaseNotes
+  htmlUrl = [string]$job.htmlUrl
   appliedAt = (Get-Date).ToString("o")
-} | ConvertTo-Json -Compress
+} | ConvertTo-Json -Compress -Depth 4
 [System.IO.File]::WriteAllText((Join-Path $appDir "homura-last-update.json"), $receipt, (New-Object System.Text.UTF8Encoding($false)))
 
 # Ensure Gecko invalidates startupCache/scriptCache even when updating within the same BuildID
@@ -314,17 +322,56 @@ export const HomuraUpdater = {
     }
   },
 
+  getWhatsNewPayload(version = HOMURA_VERSION) {
+    const builtin = getBuiltinReleaseChangelog(version);
+    return {
+      show: true,
+      source: "manual",
+      version: builtin.version || version,
+      previousVersion: "",
+      mode: "whats-new",
+      security: false,
+      securityAdvisory: "",
+      title: builtin.title || `What's New in Homura ${version}`,
+      releaseNotes: "",
+      htmlUrl: `https://github.com/homuraware/Homura/releases/tag/v${builtin.version || version}`,
+    };
+  },
+
   async consumeLastUpdateNotice() {
+    let receipt = null;
     try {
       const { receiptPath } = this.getInstallPaths();
-      if (!(await IOUtils.exists(receiptPath))) return null;
-      const raw = await IOUtils.readUTF8(receiptPath);
-      await IOUtils.remove(receiptPath, { ignoreAbsent: true });
-      const parsed = JSON.parse(raw);
-      return parsed && parsed.version ? parsed : null;
+      if (await IOUtils.exists(receiptPath)) {
+        const raw = await IOUtils.readUTF8(receiptPath);
+        await IOUtils.remove(receiptPath, { ignoreAbsent: true });
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.version) {
+          receipt = parsed;
+        }
+      }
     } catch {
-      return null;
+      receipt = null;
     }
+
+    const isGuest = Services.prefs.getBoolPref("homura.profile.isGuest", false);
+    if (isGuest) return null;
+
+    const welcomeCompleted = Services.prefs.getBoolPref("homura.welcome.completed", false);
+    const lastSeenVersion = Services.prefs.getStringPref(PREF_LAST_SEEN_VERSION, "");
+    const decision = shouldShowPostUpdateNotice({
+      currentVersion: HOMURA_VERSION,
+      lastSeenVersion,
+      welcomeCompleted,
+      isGuest,
+      receipt,
+    });
+
+    if (lastSeenVersion !== HOMURA_VERSION) {
+      Services.prefs.setStringPref(PREF_LAST_SEEN_VERSION, HOMURA_VERSION);
+    }
+
+    return decision.show ? decision : null;
   },
 
   async checkNow({ trigger = "manual" } = {}) {
@@ -651,7 +698,12 @@ export const HomuraUpdater = {
         archivePath,
         mode: pkg.kind,
         version: info.latestVersion,
+        previousVersion: HOMURA_VERSION,
         security: Boolean(info.mandatorySecurity),
+        securityAdvisory: String(info.securityAdvisory || ""),
+        title: String(info.title || ""),
+        releaseNotes: String(info.releaseNotes || ""),
+        htmlUrl: String(info.downloadUrl || ""),
         exePath: paths.exePath,
         profileDir: paths.profileDir,
       };

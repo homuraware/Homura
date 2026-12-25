@@ -6,7 +6,11 @@
  */
 
 import { HomuraUpdater } from "resource://homura/HomuraUpdater.sys.mjs";
-import { formatBytesCompact } from "resource://homura/shared/updater-core.mjs";
+import {
+  formatBytesCompact,
+  HOMURA_VERSION,
+  parseReleaseNotesItems,
+} from "resource://homura/shared/updater-core.mjs";
 
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -321,34 +325,172 @@ export function showFeatureUpdateBanner(win, releaseInfo) {
   return card;
 }
 
-function showPostUpdateToast(win, notice) {
+export function showWhatsNewModal(win, notice) {
   const doc = win?.document;
-  if (!doc || !notice?.version) return;
+  if (!doc || !notice?.version) return null;
+
+  doc.getElementById("homura-whats-new-modal")?.remove();
   doc.getElementById("homura-post-update-toast")?.remove();
 
+  const overlay = doc.createElementNS(HTML_NS, "div");
+  overlay.id = "homura-whats-new-modal";
+  overlay.className = "homura-whatsnew-overlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", `What's New in Homura ${notice.version}`);
+
   const card = doc.createElementNS(HTML_NS, "div");
-  card.id = "homura-post-update-toast";
-  card.className = "homura-floating-card homura-update-toast";
+  card.className = "homura-whatsnew-card";
+  card.addEventListener("click", (ev) => ev.stopPropagation());
 
   const head = doc.createElementNS(HTML_NS, "div");
-  head.className = "homura-update-toast-head";
+  head.className = "homura-whatsnew-head";
+
+  const iconBox = doc.createElementNS(HTML_NS, "div");
+  iconBox.className = "homura-whatsnew-icon";
+  if (notice.security) iconBox.classList.add("is-security");
+  iconBox.appendChild(
+    createSvgIcon(doc, [
+      "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z",
+    ])
+  );
+
+  const titleWrap = doc.createElementNS(HTML_NS, "div");
+  titleWrap.className = "homura-whatsnew-titlewrap";
+
+  const badgeRow = doc.createElementNS(HTML_NS, "div");
+  badgeRow.className = "homura-whatsnew-badges";
   const badge = doc.createElementNS(HTML_NS, "span");
-  badge.className = "homura-update-toast-pill";
-  badge.textContent = notice.security ? "Security Patch Applied" : "Updated";
-  const title = doc.createElementNS(HTML_NS, "strong");
-  title.textContent = `Homura Updated to ${notice.version}`;
-  head.append(badge, title);
+  badge.className = notice.security
+    ? "homura-update-toast-pill homura-security-pill"
+    : "homura-update-toast-pill";
+  badge.textContent = notice.security
+    ? "Security Patch Applied"
+    : notice.mode === "hotfix"
+      ? "UI Hotfix Applied"
+      : notice.mode === "whats-new"
+        ? "Release Highlights"
+        : "Updated cleanly";
+  badgeRow.appendChild(badge);
 
-  const summary = doc.createElementNS(HTML_NS, "p");
-  summary.className = "homura-update-toast-msg";
-  summary.textContent =
-    notice.mode === "hotfix"
-      ? "Wireless UI hotfix applied cleanly with your profile intact."
-      : "Core package upgraded cleanly with your profile intact.";
+  if (notice.previousVersion && notice.previousVersion !== notice.version) {
+    const verDelta = doc.createElementNS(HTML_NS, "span");
+    verDelta.className = "homura-whatsnew-ver-delta";
+    verDelta.textContent = `${notice.previousVersion} → ${notice.version}`;
+    badgeRow.appendChild(verDelta);
+  }
 
-  card.append(head, summary);
-  doc.documentElement.appendChild(card);
-  win.setTimeout(() => card.remove(), 5500);
+  const h2 = doc.createElementNS(HTML_NS, "h2");
+  h2.textContent = `What's New in Homura ${notice.version}`;
+
+  const sub = doc.createElementNS(HTML_NS, "p");
+  sub.className = "homura-whatsnew-sub";
+  sub.textContent =
+    notice.title && !/^homura\s+v?/i.test(notice.title)
+      ? `${notice.title} — bookmarks, extensions, and Theme Forge settings stay untouched.`
+      : "Your profile, extensions, passwords, and Theme Forge palette are ready.";
+
+  titleWrap.append(badgeRow, h2, sub);
+
+  const closeBtn = doc.createElementNS(HTML_NS, "button");
+  closeBtn.type = "button";
+  closeBtn.className = "homura-whatsnew-close";
+  closeBtn.title = "Close (Esc)";
+  closeBtn.textContent = "×";
+
+  head.append(iconBox, titleWrap, closeBtn);
+  card.appendChild(head);
+
+  if (notice.security && notice.securityAdvisory) {
+    const adv = doc.createElementNS(HTML_NS, "div");
+    adv.className = "homura-whatsnew-advisory";
+    adv.textContent = notice.securityAdvisory;
+    card.appendChild(adv);
+  }
+
+  const list = doc.createElementNS(HTML_NS, "div");
+  list.className = "homura-whatsnew-list";
+  const items = parseReleaseNotesItems(notice.releaseNotes, notice.version, {
+    security: Boolean(notice.security),
+  });
+  for (const item of items) {
+    const row = doc.createElementNS(HTML_NS, "div");
+    row.className = "homura-whatsnew-item";
+
+    const itemHead = doc.createElementNS(HTML_NS, "div");
+    itemHead.className = "homura-whatsnew-item-head";
+    const tag = doc.createElementNS(HTML_NS, "span");
+    tag.className = "homura-whatsnew-tag";
+    tag.textContent = item.tag || "NEW";
+    const itemTitle = doc.createElementNS(HTML_NS, "strong");
+    itemTitle.textContent = item.title;
+    itemHead.append(tag, itemTitle);
+    row.appendChild(itemHead);
+
+    if (item.body) {
+      const p = doc.createElementNS(HTML_NS, "p");
+      p.textContent = item.body;
+      row.appendChild(p);
+    }
+    list.appendChild(row);
+  }
+  card.appendChild(list);
+
+  const foot = doc.createElementNS(HTML_NS, "div");
+  foot.className = "homura-whatsnew-footer";
+
+  const leftBtns = doc.createElementNS(HTML_NS, "div");
+  leftBtns.className = "homura-whatsnew-foot-left";
+  const ghBtn = doc.createElementNS(HTML_NS, "button");
+  ghBtn.type = "button";
+  ghBtn.className = "homura-conflict-sec-btn";
+  ghBtn.textContent = "GitHub Notes";
+  ghBtn.addEventListener("click", () => {
+    const url =
+      notice.htmlUrl ||
+      `https://github.com/homuraware/Homura/releases/tag/v${notice.version || HOMURA_VERSION}`;
+    win.openTrustedLinkIn?.(url, "tab");
+    dismiss();
+  });
+  const updBtn = doc.createElementNS(HTML_NS, "button");
+  updBtn.type = "button";
+  updBtn.className = "homura-conflict-sec-btn";
+  updBtn.textContent = "Update Settings";
+  updBtn.addEventListener("click", () => {
+    win.openTrustedLinkIn?.("about:settings#updates", "tab");
+    dismiss();
+  });
+  leftBtns.append(ghBtn, updBtn);
+
+  const doneBtn = doc.createElementNS(HTML_NS, "button");
+  doneBtn.type = "button";
+  doneBtn.id = "homura-whats-new-done-btn";
+  doneBtn.className = "homura-conflict-pri-btn";
+  doneBtn.textContent = "Got It, Let's Browse";
+
+  foot.append(leftBtns, doneBtn);
+  card.appendChild(foot);
+  overlay.appendChild(card);
+
+  const onKeyDown = (ev) => {
+    if (ev.key === "Escape") {
+      ev.stopPropagation();
+      dismiss();
+    }
+  };
+  const dismiss = () => {
+    win.removeEventListener("keydown", onKeyDown, true);
+    overlay.remove();
+  };
+
+  overlay.addEventListener("click", dismiss);
+  closeBtn.addEventListener("click", dismiss);
+  doneBtn.addEventListener("click", dismiss);
+  win.addEventListener("keydown", onKeyDown, true);
+  win.addEventListener("unload", () => win.removeEventListener("keydown", onKeyDown, true), { once: true });
+
+  doc.documentElement.appendChild(overlay);
+  return overlay;
 }
 
 export function initWindowUpdaterUi(win) {
@@ -368,12 +510,20 @@ export function initWindowUpdaterUi(win) {
       // Ignore
     }
   };
+  const onShowWhatsNew = () => {
+    if (win.closed) return;
+    if (Services.wm.getMostRecentWindow("navigator:browser") === win) {
+      showWhatsNewModal(win, HomuraUpdater.getWhatsNewPayload());
+    }
+  };
   Services.obs.addObserver(onStateUpdate, "homura-updater-state");
+  Services.obs.addObserver(onShowWhatsNew, "homura-show-whats-new");
   win.addEventListener(
     "unload",
     () => {
       try {
         Services.obs.removeObserver(onStateUpdate, "homura-updater-state");
+        Services.obs.removeObserver(onShowWhatsNew, "homura-show-whats-new");
       } catch {
         // Ignore
       }
@@ -381,10 +531,14 @@ export function initWindowUpdaterUi(win) {
     { once: true }
   );
 
-  // Show post-update notice right after reboot if present
+  // Show on-theme What's New & Patch Notes popup right after updating
   HomuraUpdater.consumeLastUpdateNotice().then((notice) => {
     if (notice && !win.closed) {
-      showPostUpdateToast(win, notice);
+      win.setTimeout(() => {
+        if (!win.closed) {
+          showWhatsNewModal(win, notice);
+        }
+      }, 420);
     }
   });
 

@@ -954,7 +954,7 @@ namespace HomuraInstaller
                 {
                     key.SetValue("DisplayName", "Homura Browser (Beta)");
                     key.SetValue("Publisher", "HomuraWare");
-                    key.SetValue("DisplayVersion", "0.9.1-beta.2");
+                    key.SetValue("DisplayVersion", "0.9.1-beta.3");
                     key.SetValue("DisplayIcon", iconArg);
                     key.SetValue("InstallLocation", installRoot);
                     key.SetValue("UninstallString", "\"" + uninstBat + "\"");

@@ -214,3 +214,4 @@ pref("browser.menu.showViewImageInfo", true);
 pref("homura.ui.splitStopReload", true);
 pref("homura.ui.statusBar.enabled", true);
 pref("homura.profiles.showPickerOnStartup", false);
+pref("homura.updater.lastSeenVersion", "");

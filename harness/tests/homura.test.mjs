@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -9,13 +10,16 @@ import {
   HOMURA_GECKO_BASE,
   HOMURA_NEWTAB_URL,
   detectSecurityRelease,
+  getBuiltinReleaseChangelog,
   isNewerVersion,
   isTrustedUpdateUrl,
   normalizeReleaseInfo,
   parseHomepagePref,
+  parseReleaseNotesItems,
   parseSha256Text,
   resolveHomepagePref,
   selectUpdatePackage,
+  shouldShowPostUpdateNotice,
   validateUpdateArchiveEntries,
 } from "../../browser/homura/shared/updater-core.mjs";
 import {
@@ -119,10 +123,19 @@ import {
   shouldInterceptTimeTravel,
 } from "../../browser/homura/shared/time-travel-core.mjs";
 import {
+  chromeTimeToDate,
+  parseChromeLocalStateProfiles,
   parseChromiumBookmarksJson,
   parseLoginsCsv,
   parseNetscapeBookmarksHtml,
+  parseProfilesIniText,
+  prTimeToDate,
 } from "../../browser/homura/shared/importer-core.mjs";
+import {
+  decryptNssLoginField,
+  unlockNssMasterKey,
+  unlockNssMasterKeys,
+} from "../../browser/homura/shared/nss-pbe.mjs";
 import {
   addCustomWorkspace,
   DEFAULT_WORKSPACES,
@@ -1537,4 +1550,196 @@ test("0.9.1-beta.2 Multi-Profile Registry & about:legal Internal Routes", () => 
   assert.ok(legalXhtml.includes('data-hl-route="about:settings#privacy"'));
   assert.ok(legalXhtml.includes('data-hl-route="about:policies"'));
   assert.ok(legalJs.includes("HomuraBridge.openInternalTab(route)"));
+});
+
+function makeDerTlv(tag, payload) {
+  const bytes = Uint8Array.from(payload);
+  let lenBytes;
+  if (bytes.length < 128) {
+    lenBytes = [bytes.length];
+  } else {
+    lenBytes = [0x82, (bytes.length >> 8) & 0xff, bytes.length & 0xff];
+  }
+  return Uint8Array.from([tag, ...lenBytes, ...bytes]);
+}
+
+function makeDerSeq(...items) {
+  const joined = items.flatMap((x) => Array.from(x));
+  return makeDerTlv(0x30, joined);
+}
+
+test("0.9.1-beta.3 Post-Update What's New Trigger & Release Notes Parser", () => {
+  const parsed = parseReleaseNotesItems(
+    "### Homura 0.9.1-beta.3\n- **Browser Importer**: Brings bookmarks, passwords & search history cleanly.\n- **What's New Modal**: Styled with active Theme Forge tokens.\n",
+    "0.9.1-beta.3"
+  );
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].title, "Browser Importer");
+  assert.match(parsed[0].body, /search history/i);
+  assert.equal(parsed[1].tag, "FEATURE");
+
+  const fallbackItems = parseReleaseNotesItems("", "0.9.1-beta.3");
+  assert.ok(fallbackItems.length >= 2);
+  assert.ok(getBuiltinReleaseChangelog("0.9.1-beta.3").highlights.length >= 2);
+
+  // Fresh install runs Welcome Tour instead of What's New
+  assert.equal(
+    shouldShowPostUpdateNotice({ currentVersion: "0.9.1-beta.3", lastSeenVersion: "", welcomeCompleted: false }).show,
+    false
+  );
+  // Same version does not re-trigger
+  assert.equal(
+    shouldShowPostUpdateNotice({ currentVersion: "0.9.1-beta.3", lastSeenVersion: "0.9.1-beta.3", welcomeCompleted: true }).show,
+    false
+  );
+  // Guest window never shows What's New
+  assert.equal(
+    shouldShowPostUpdateNotice({ currentVersion: "0.9.1-beta.3", lastSeenVersion: "0.9.0-beta.1", welcomeCompleted: true, isGuest: true }).show,
+    false
+  );
+  // Existing profile upgrade triggers cleanly
+  const upgradeNotice = shouldShowPostUpdateNotice({
+    currentVersion: "0.9.1-beta.3",
+    lastSeenVersion: "0.9.1-beta.2",
+    welcomeCompleted: true,
+  });
+  assert.equal(upgradeNotice.show, true);
+  assert.equal(upgradeNotice.source, "version-upgrade");
+  assert.equal(upgradeNotice.previousVersion, "0.9.1-beta.2");
+
+  // Wireless update receipt triggers with full GitHub release metadata
+  const receiptNotice = shouldShowPostUpdateNotice({
+    currentVersion: "0.9.1-beta.3",
+    lastSeenVersion: "0.9.1-beta.3",
+    welcomeCompleted: true,
+    receipt: {
+      version: "0.9.1-beta.3",
+      previousVersion: "0.9.1-beta.2",
+      mode: "hotfix",
+      security: false,
+      title: "Homura v0.9.1-beta.3",
+      releaseNotes: "- **New Feature**: Detailed notes",
+    },
+  });
+  assert.equal(receiptNotice.show, true);
+  assert.equal(receiptNotice.source, "receipt");
+  assert.equal(receiptNotice.mode, "hotfix");
+});
+
+test("0.9.1-beta.3 Cross-Browser Importer Helpers & NSS key4 PBES2 / 3DES Decryption", async () => {
+  // Timestamps & INI / Local State discovery parsers
+  const cDate = chromeTimeToDate("13380000000000000");
+  assert.ok(cDate instanceof Date && cDate.getUTCFullYear() >= 2024);
+  const pDate = prTimeToDate(1735000000000000);
+  assert.ok(pDate instanceof Date && pDate.getUTCFullYear() >= 2024);
+
+  const ini = "[Profile0]\nName=default-release\nIsRelative=1\nPath=Profiles/abc.default-release\nDefault=1\n";
+  const parsedIni = parseProfilesIniText(ini, "C:\\Users\\Test\\AppData\\Roaming\\Mozilla\\Firefox");
+  assert.equal(parsedIni.length, 1);
+  assert.equal(parsedIni[0].path, "C:\\Users\\Test\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\abc.default-release");
+  assert.equal(parsedIni[0].isDefault, true);
+
+  const localState = JSON.stringify({
+    profile: {
+      info_cache: {
+        Default: { name: "Personal", user_name: "a@example.com" },
+        "Profile 1": { name: "Work" },
+      },
+    },
+  });
+  const lsProfiles = parseChromeLocalStateProfiles(localState);
+  assert.equal(lsProfiles.length, 2);
+  assert.equal(lsProfiles[1].name, "Work");
+
+  // Synthesize a valid NSS key4.db PBES2 blob + logins.json 3DES-CBC field and verify clean decryption
+  const globalSalt = crypto.randomBytes(20);
+  const entrySalt = crypto.randomBytes(32);
+  const iterations = 2;
+  const masterKey24 = crypto.randomBytes(24);
+  const sha1Key = crypto.createHash("sha1").update(globalSalt).digest();
+  const aesKey = crypto.pbkdf2Sync(sha1Key, entrySalt, iterations, 32, "sha256");
+
+  function wrapNssPbes2(plaintextBuf) {
+    const iv14 = crypto.randomBytes(14);
+    const iv16 = Buffer.concat([Buffer.from([0x04, 0x0e]), iv14]);
+    const cipher = crypto.createCipheriv("aes-256-cbc", aesKey, iv16);
+    const enc = Buffer.concat([cipher.update(plaintextBuf), cipher.final()]);
+
+    // OID constants in DER
+    const oidPbes2 = makeDerTlv(0x06, [0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x05,0x0d]);
+    const oidPbkdf2 = makeDerTlv(0x06, [0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x05,0x0c]);
+    const oidHmacSha256 = makeDerTlv(0x06, [0x2a,0x86,0x48,0x86,0xf7,0x0d,0x02,0x09]);
+    const oidAes256Cbc = makeDerTlv(0x06, [0x60,0x86,0x48,0x01,0x65,0x03,0x04,0x01,0x2a]);
+
+    const kdf = makeDerSeq(
+      oidPbkdf2,
+      makeDerSeq(
+        makeDerTlv(0x04, entrySalt),
+        makeDerTlv(0x02, [iterations]),
+        makeDerTlv(0x02, [32]),
+        makeDerSeq(oidHmacSha256)
+      )
+    );
+    const encScheme = makeDerSeq(oidAes256Cbc, makeDerTlv(0x04, iv14));
+    const algId = makeDerSeq(oidPbes2, makeDerSeq(kdf, encScheme));
+    return makeDerSeq(algId, makeDerTlv(0x04, enc));
+  }
+
+  const pwCheckBlob = wrapNssPbes2(Buffer.from("password-check", "utf8"));
+  const a11Blob = wrapNssPbes2(masterKey24);
+
+  const wrongUnlock = await unlockNssMasterKey({
+    globalSaltBytes: globalSalt,
+    passwordCheckBlob: pwCheckBlob,
+    a11Blob,
+    masterPassword: "wrong-primary-password",
+  });
+  assert.equal(wrongUnlock.ok, false);
+  assert.equal(wrongUnlock.lockedByPrimaryPassword, true);
+
+  const unlocked = await unlockNssMasterKey({
+    globalSaltBytes: globalSalt,
+    passwordCheckBlob: pwCheckBlob,
+    a11Blob,
+    masterPassword: "",
+  });
+  assert.equal(unlocked.ok, true);
+  assert.equal(Buffer.from(unlocked.key24).equals(masterKey24), true);
+
+  const iv8 = crypto.randomBytes(8);
+  const desCipher = crypto.createCipheriv("des-ede3-cbc", masterKey24, iv8);
+  const encPass = Buffer.concat([desCipher.update(Buffer.from("S3cur3P@ss!Homura", "utf8")), desCipher.final()]);
+  const oid3Des = makeDerTlv(0x06, [0x2a,0x86,0x48,0x86,0xf7,0x0d,0x03,0x07]);
+  const loginAsn1 = makeDerSeq(
+    makeDerTlv(0x04, [0xf8, 0x00]),
+    makeDerSeq(oid3Des, makeDerTlv(0x04, iv8)),
+    makeDerTlv(0x04, encPass)
+  );
+  const decrypted = await decryptNssLoginField(Buffer.from(loginAsn1).toString("base64"), unlocked.key24);
+  assert.equal(decrypted, "S3cur3P@ss!Homura");
+
+  // Also test modern Gecko AES-256-CBC (32-byte key in nssPrivate.a11)
+  const aesMaster32 = crypto.randomBytes(32);
+  const a11AesBlob = wrapNssPbes2(aesMaster32);
+  const unlockedBoth = await unlockNssMasterKeys({
+    globalSaltBytes: globalSalt,
+    passwordCheckBlob: pwCheckBlob,
+    a11Blobs: [a11Blob, a11AesBlob],
+    masterPassword: "",
+  });
+  assert.equal(unlockedBoth.ok, true);
+  assert.equal(unlockedBoth.desKeys.length, 1);
+  assert.equal(unlockedBoth.aesKeys.length, 1);
+
+  const iv16 = crypto.randomBytes(16);
+  const aesLoginCipher = crypto.createCipheriv("aes-256-cbc", aesMaster32, iv16);
+  const encAesPass = Buffer.concat([aesLoginCipher.update(Buffer.from("Aes256L0gin!", "utf8")), aesLoginCipher.final()]);
+  const oidAes256Sdr = makeDerTlv(0x06, [0x60,0x86,0x48,0x01,0x65,0x03,0x04,0x01,0x2a]);
+  const aesLoginAsn1 = makeDerSeq(
+    makeDerTlv(0x04, [0xf8, 0x01]),
+    makeDerSeq(oidAes256Sdr, makeDerTlv(0x04, iv16)),
+    makeDerTlv(0x04, encAesPass)
+  );
+  const decAes = await decryptNssLoginField(Buffer.from(aesLoginAsn1).toString("base64"), unlockedBoth);
+  assert.equal(decAes, "Aes256L0gin!");
 });

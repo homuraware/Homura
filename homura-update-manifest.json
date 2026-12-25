@@ -1,31 +1,31 @@
 {
     "schema":  1,
-    "version":  "0.9.1-beta.2",
+    "version":  "0.9.1-beta.3",
     "geckoVersion":  "140.17.1",
-    "title":  "Homura v0.9.1-beta.2",
+    "title":  "Homura v0.9.1-beta.3",
     "channel":  "beta",
     "mandatorySecurity":  false,
     "minSafeVersion":  "",
     "securityAdvisory":  "",
-    "releaseNotes":  "Homura 0.9.1-beta.2: Split Stop/Reload \u0026 Flame Throbbers, 24px Bottom Telemetry Status Bar, Multi-Profile Switcher \u0026 Guest Window, Dedicated view-source \u0026 Page Info Media Cache + Bulk Save, and Working about:legal Buttons.",
-    "publishedAt":  "2026-12-25T18:48:04.3651234Z",
-    "htmlUrl":  "https://github.com/homuraware/Homura/releases/tag/v0.9.1-beta.2",
+    "releaseNotes":  "Homura 0.9.1-beta.3: On-Theme Post-Update What\u0027s New \u0026 Patch Notes Popup, plus Full Cross-Browser Migration (Bookmarks, Passwords, History, Search \u0026 Form History across Edge, Chrome, Brave, Opera, Vivaldi \u0026 Firefox).",
+    "publishedAt":  "2026-12-25T19:11:49.8268577Z",
+    "htmlUrl":  "https://github.com/homuraware/Homura/releases/tag/v0.9.1-beta.3",
     "packages":  {
                      "hotfix":  {
                                     "name":  "Homura-Hotfix-win64.zip",
-                                    "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.2/Homura-Hotfix-win64.zip",
-                                    "sha256":  "c1ab20ba4d6a2ef86b3713e6425a161015b843504d6d78599027282dd79040fb",
-                                    "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.2/Homura-Hotfix-win64.zip.sha256",
-                                    "size":  24348286,
+                                    "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.3/Homura-Hotfix-win64.zip",
+                                    "sha256":  "acc0f45fe0244c5f09769b43c71d4afb279dc9dbd132cf6edb088329759aa9c2",
+                                    "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.3/Homura-Hotfix-win64.zip.sha256",
+                                    "size":  24375112,
                                     "requiresBaseVersion":  "140.17.1",
                                     "minCompatibleVersion":  ""
                                 },
                      "full":  {
                                   "name":  "Homura-Portable-win64.zip",
-                                  "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.2/Homura-Portable-win64.zip",
-                                  "sha256":  "e4236e9ef0ba61202c15fd7d49c0f8c892017051f2ab46de39ca32f0cf70881e",
-                                  "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.2/Homura-Portable-win64.zip.sha256",
-                                  "size":  104180741
+                                  "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.3/Homura-Portable-win64.zip",
+                                  "sha256":  "a3776768e1824b72d9f2ab1ae5dd63e4e7ed8936ce0614c4af8817b7ed3d8763",
+                                  "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.3/Homura-Portable-win64.zip.sha256",
+                                  "size":  104207567
                               }
                  }
 }

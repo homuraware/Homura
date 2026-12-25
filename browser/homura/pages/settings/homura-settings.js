@@ -184,14 +184,66 @@ function renderInternalsDirectory(filterQuery = "") {
 }
 
 function activateSettingsTab(tabId) {
-  const targetBtn = document.querySelector(`.nav-btn[data-tab="${tabId}"]`);
-  const targetPanel = document.getElementById(`panel-${tabId}`);
+  let clean = String(tabId || "").replace(/^#/, "").trim().toLowerCase();
+  const focusImporter = clean === "general-migrate" || clean === "migrate" || clean === "import";
+  if (focusImporter) clean = "updates";
+  const targetBtn = document.querySelector(`.nav-btn[data-tab="${clean}"]`);
+  const targetPanel = document.getElementById(`panel-${clean}`);
   if (!targetBtn || !targetPanel) return false;
   document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
   document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
   targetBtn.classList.add("active");
   targetPanel.classList.add("active");
+  if (clean === "updates") {
+    refreshImporterSources();
+  }
+  if (focusImporter) {
+    const card = document.getElementById("settings-importer-card");
+    if (card) {
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      card.classList.add("is-highlighted");
+      setTimeout(() => card.classList.remove("is-highlighted"), 2200);
+    }
+  }
   return true;
+}
+
+window.gotoPref = (paneId) => activateSettingsTab(paneId);
+
+let detectedImportSources = [];
+async function refreshImporterSources() {
+  const selectEl = document.getElementById("import-source-select");
+  if (!selectEl) return;
+  selectEl.disabled = true;
+  selectEl.textContent = "";
+  const loadingOpt = document.createElement("option");
+  loadingOpt.value = "";
+  loadingOpt.textContent = "Scanning installed browser profiles…";
+  selectEl.appendChild(loadingOpt);
+
+  detectedImportSources = await HomuraBridge.discoverBrowserSourcesAsync();
+  selectEl.textContent = "";
+  if (!detectedImportSources.length) {
+    const noneOpt = document.createElement("option");
+    noneOpt.value = "";
+    noneOpt.textContent = "No external browser profile auto-detected (use HTML / CSV below)";
+    selectEl.appendChild(noneOpt);
+    selectEl.disabled = true;
+    return;
+  }
+
+  for (const src of detectedImportSources) {
+    const caps = [];
+    if (src.capabilities?.bookmarks) caps.push("Bookmarks");
+    if (src.capabilities?.passwords) caps.push("Passwords");
+    if (src.capabilities?.history) caps.push("History");
+    if (src.capabilities?.searchHistory) caps.push("Search");
+    const opt = document.createElement("option");
+    opt.value = src.id;
+    opt.textContent = `${src.label} [${caps.join(", ")}]`;
+    selectEl.appendChild(opt);
+  }
+  selectEl.disabled = false;
 }
 
 function bindEvents() {
@@ -239,6 +291,10 @@ function bindEvents() {
   document.getElementById("replay-welcome-btn")?.addEventListener("click", async () => {
     await HomuraBridge.saveStartConfigAsync({ welcomeCompleted: false });
     HomuraBridge.openInternalTab("about:newtab");
+  });
+
+  document.getElementById("view-whats-new-btn")?.addEventListener("click", () => {
+    HomuraBridge.openWhatsNew();
   });
 
   document.getElementById("manual-update-btn")?.addEventListener("click", async () => {
@@ -333,16 +389,93 @@ function bindEvents() {
     }
   });
 
+  document.getElementById("refresh-import-sources-btn")?.addEventListener("click", () => {
+    refreshImporterSources();
+  });
+
+  document.getElementById("run-browser-migration-btn")?.addEventListener("click", async () => {
+    const selectEl = document.getElementById("import-source-select");
+    const msg = document.getElementById("backup-status-msg");
+    const notesEl = document.getElementById("migration-notes-msg");
+    const runBtn = document.getElementById("run-browser-migration-btn");
+    const sourceId = selectEl?.value || "";
+    if (!sourceId) {
+      if (msg) msg.textContent = "Select a detected browser profile or use the .html / .csv importers below.";
+      return;
+    }
+
+    const types = {
+      bookmarks: Boolean(document.getElementById("import-opt-bookmarks")?.checked),
+      passwords: Boolean(document.getElementById("import-opt-passwords")?.checked),
+      history: Boolean(document.getElementById("import-opt-history")?.checked),
+      searchHistory: Boolean(document.getElementById("import-opt-search")?.checked),
+      formData: Boolean(document.getElementById("import-opt-search")?.checked),
+    };
+
+    if (runBtn) {
+      runBtn.disabled = true;
+      runBtn.textContent = "Importing…";
+    }
+    if (msg) msg.textContent = "Reading browser databases safely and importing selected data…";
+    if (notesEl) {
+      notesEl.hidden = true;
+      notesEl.textContent = "";
+    }
+
+    const res = await HomuraBridge.runBrowserMigrationAsync({
+      sourceId,
+      types,
+      enableHistoryIfImported: true,
+    });
+    if (runBtn) {
+      runBtn.disabled = false;
+      runBtn.textContent = "Import Selected Data";
+    }
+
+    if (!res?.ok) {
+      if (msg) msg.textContent = res?.error || "Browser import could not read the selected profile.";
+      return;
+    }
+
+    const c = res.counts || {};
+    const summaryParts = [
+      `${c.bookmarks || 0} bookmarks`,
+      `${c.passwords || 0} logins`,
+      `${c.history || 0} history visits`,
+      `${(c.searchHistory || 0) + (c.formData || 0)} search/form terms`,
+    ];
+    if (msg) {
+      msg.textContent = `Imported from ${res.sourceLabel}: ${summaryParts.join(", ")}.${res.enabledHistoryPref ? " Browsing & search history enabled so imported items appear immediately." : ""}`;
+    }
+    if (res.notes?.length && notesEl) {
+      notesEl.textContent = res.notes.join("  ");
+      notesEl.hidden = false;
+    }
+    if (res.enabledHistoryPref) {
+      settings = await HomuraBridge.loadSettingsAsync();
+      syncUI();
+    }
+  });
+
   document.getElementById("import-browser-auto-btn")?.addEventListener("click", async () => {
     const msg = document.getElementById("backup-status-msg");
-    if (msg) msg.textContent = "Scanning local Chrome / Edge / Brave bookmarks…";
-    const res = await HomuraBridge.importBrowserDataAsync({ kind: "autodetect" });
-    if (msg) {
-      msg.textContent = res.importedCount > 0
-        ? `Imported ${res.importedCount} bookmarks (${res.sourcesDetected?.join(", ") || "detected"}).`
-        : res.totalFound > 0
-          ? "All detected Chrome/Edge bookmarks are already in Homura."
-          : "No Chrome/Edge/Brave profile found — use Import .html / Bookmarks File.";
+    const notesEl = document.getElementById("migration-notes-msg");
+    if (msg) msg.textContent = "Importing bookmarks, logins & search history across detected browsers…";
+    if (notesEl) notesEl.hidden = true;
+    const res = await HomuraBridge.importBrowserDataAsync({ kind: "autodetect", enableHistory: true });
+    if (res.ok) {
+      const c = res.counts || {};
+      if (msg) {
+        msg.textContent = `Auto-import complete: ${c.bookmarks || 0} bookmarks, ${c.passwords || 0} logins, ${c.searchHistory || 0} searches (${res.sourcesDetected?.join(" · ") || "none"}).`;
+      }
+      if (res.notes?.length && notesEl) {
+        notesEl.textContent = res.notes.join("  ");
+        notesEl.hidden = false;
+      }
+      settings = await HomuraBridge.loadSettingsAsync();
+      syncUI();
+    } else if (msg) {
+      msg.textContent = "No external browser profile found — use Import .html / Passwords .csv.";
     }
   });
 
@@ -516,11 +649,6 @@ HomuraBridge.getUpdaterStateAsync().then((st) => {
     renderUpdateResult(st.lastResult);
   }
 });
-if (window.location.hash === "#appearance" || window.location.hash === "#updates") {
-  const targetTab = window.location.hash.slice(1);
-  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === targetTab));
-  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${targetTab}`));
-}
 HomuraBridge.getUblockStateAsync().then(renderUblockState);
 HomuraBridge.getDefaultBrowserStateAsync().then(renderDefaultBrowserState);
 HomuraBridge.getVideoGrabberStateAsync().then((st) => renderVideoGrabberState(st));
@@ -529,3 +657,7 @@ syncUI();
 refreshSiteExceptions();
 renderInternalsDirectory("");
 bindEvents();
+window.addEventListener("hashchange", () => {
+  const nextHash = window.location.hash.replace(/^#/, "").trim().toLowerCase();
+  if (nextHash) activateSettingsTab(nextHash);
+});

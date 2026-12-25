@@ -241,7 +241,7 @@
 
         <div class="card">
           <h2>GitHub Push Updater</h2>
-          <p class="meta-line">Installed Build: <strong id="current-version-label">0.9.1-beta.2</strong></p>
+          <p class="meta-line">Installed Build: <strong id="current-version-label">0.9.1-beta.3</strong></p>
           <p class="meta-line">Last Check: <strong id="last-checked-label">Never</strong></p>
           <label class="field">
             <span>Update Policy</span>
@@ -253,6 +253,7 @@
           </label>
           <div class="actions-row">
             <button type="button" id="manual-update-btn" class="flame-btn">Check for Updates Now</button>
+            <button type="button" id="view-whats-new-btn" class="ghost-btn">What's New &amp; Patch Notes</button>
             <button type="button" id="replay-welcome-btn" class="ghost-btn">Launch Welcome Tour</button>
           </div>
           <p id="update-status-msg" class="status-msg"></p>
@@ -273,20 +274,40 @@
           </div>
         </div>
 
-        <div class="card">
-          <h2>Portable Profile Backup &amp; Browser Importer</h2>
-          <p>Export or restore Homura backups, or bring bookmarks and passwords from Chrome, Edge, Brave, or Netscape HTML exports.</p>
+        <div class="card" id="settings-importer-card">
+          <h2>Browser Data Importer &amp; Portable Backup</h2>
+          <p>Import bookmarks, saved passwords, browsing history, search history, and form autofill directly from local Edge, Chrome, Brave, Opera, Vivaldi, or Gecko-based browser profiles — even while open.</p>
+
+          <div class="importer-source-row">
+            <select id="import-source-select" class="wide-input" aria-label="Source browser profile">
+              <option value="">Scanning installed browser profiles…</option>
+            </select>
+            <button type="button" id="refresh-import-sources-btn" class="ghost-btn">Rescan</button>
+          </div>
+
+          <div class="importer-checks-grid">
+            <label class="toggle"><span>Bookmarks &amp; Folders</span><input type="checkbox" id="import-opt-bookmarks" checked="checked" /></label>
+            <label class="toggle"><span>Saved Passwords / Logins</span><input type="checkbox" id="import-opt-passwords" checked="checked" /></label>
+            <label class="toggle"><span>Browsing History</span><input type="checkbox" id="import-opt-history" checked="checked" /></label>
+            <label class="toggle"><span>Search &amp; Form History</span><input type="checkbox" id="import-opt-search" checked="checked" /></label>
+          </div>
+
           <div class="actions-row">
-            <button type="button" id="export-backup-btn" class="flame-btn">Export Backup .json</button>
-            <button type="button" id="import-backup-btn" class="ghost-btn">Import Backup .json</button>
-            <button type="button" id="import-browser-auto-btn" class="ghost-btn">Import Chrome / Edge Bookmarks</button>
+            <button type="button" id="run-browser-migration-btn" class="flame-btn">Import Selected Data</button>
+            <button type="button" id="import-browser-auto-btn" class="ghost-btn">Import All Detected Browsers</button>
             <button type="button" id="import-browser-bm-btn" class="ghost-btn">Import .html / Bookmarks File</button>
-            <button type="button" id="import-browser-csv-btn" class="ghost-btn">Import Logins .csv</button>
+            <button type="button" id="import-browser-csv-btn" class="ghost-btn">Import Passwords .csv</button>
+          </div>
+
+          <div class="actions-row">
+            <button type="button" id="export-backup-btn" class="ghost-btn">Export Backup .json</button>
+            <button type="button" id="import-backup-btn" class="ghost-btn">Import Backup .json</button>
             <input type="file" id="import-backup-file" accept=".json,application/json" hidden="hidden" />
             <input type="file" id="import-browser-bm-file" accept=".html,.htm,.json" hidden="hidden" />
             <input type="file" id="import-browser-csv-file" accept=".csv,text/csv" hidden="hidden" />
           </div>
           <p id="backup-status-msg" class="status-msg"></p>
+          <p id="migration-notes-msg" class="meta-line" hidden="hidden"></p>
         </div>
 
         <div class="card">

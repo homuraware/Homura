@@ -6,6 +6,7 @@ JAR_MANIFESTS += ["jar.mn"]
 
 EXTRA_JS_MODULES.homura += [
     "components/TabRamBadge.mjs",
+    "modules/BrowserMigrationEngine.sys.mjs",
     "modules/BurnerTabs.sys.mjs",
     "modules/HomuraBootstrap.sys.mjs",
     "modules/HomuraProfiles.sys.mjs",
@@ -39,6 +40,7 @@ EXTRA_JS_MODULES.homura.shared += [
     "shared/ember-flight.mjs",
     "shared/importer-core.mjs",
     "shared/internals-core.mjs",
+    "shared/nss-pbe.mjs",
     "shared/profiles-core.mjs",
     "shared/ram-core.mjs",
     "shared/recommended-addons-core.mjs",

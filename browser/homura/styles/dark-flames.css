@@ -2500,6 +2500,212 @@
     background: linear-gradient(135deg, #e11d48, #ea582a) !important;
   }
 
+  /* Post-Update What's New & Patch Notes Modal (Inherits Theme Forge Palette) */
+  .homura-whatsnew-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10060;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(7, 5, 12, 0.72);
+  }
+
+  .homura-whatsnew-card {
+    width: min(560px, 100%);
+    max-height: calc(100vh - 64px);
+    padding: 20px 22px;
+    border-radius: 18px;
+    background-color: var(--homura-bg-surface, #17151c);
+    background-image: var(--homura-chrome-image), var(--homura-menu-bg-compact);
+    background-size: cover;
+    background-position: center;
+    border: 1px solid color-mix(in srgb, var(--homura-flame-primary) 54%, var(--homura-glass-border));
+    box-shadow:
+      0 26px 64px rgba(0, 0, 0, 0.78),
+      0 0 32px color-mix(in srgb, var(--homura-flame-primary) 22%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    color: var(--homura-text-primary);
+    font-family: var(--homura-font-ui);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .homura-whatsnew-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+  }
+
+  .homura-whatsnew-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--homura-flame-primary) 20%, rgba(16, 13, 22, 0.85));
+    border: 1px solid color-mix(in srgb, var(--homura-flame-primary) 48%, transparent);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--homura-flame-primary) 24%, transparent);
+  }
+
+  .homura-whatsnew-icon svg {
+    width: 22px;
+    height: 22px;
+    stroke: var(--homura-flame-secondary, #fb923c);
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .homura-whatsnew-icon.is-security {
+    background: rgba(225, 29, 72, 0.22);
+    border-color: rgba(244, 63, 94, 0.45);
+  }
+
+  .homura-whatsnew-icon.is-security svg {
+    stroke: #fb7185;
+  }
+
+  .homura-whatsnew-titlewrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .homura-whatsnew-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .homura-whatsnew-ver-delta {
+    font-family: var(--homura-font-mono);
+    font-size: 11px;
+    color: var(--homura-text-muted);
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--homura-glass-border);
+  }
+
+  .homura-whatsnew-titlewrap h2 {
+    margin: 2px 0 0;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--homura-text-primary);
+  }
+
+  .homura-whatsnew-sub {
+    margin: 0;
+    font-size: 12.2px;
+    line-height: 1.45;
+    color: var(--homura-text-muted);
+  }
+
+  .homura-whatsnew-close {
+    appearance: none !important;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    border: 1px solid var(--homura-glass-border);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--homura-text-muted);
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .homura-whatsnew-close:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: var(--homura-text-primary);
+  }
+
+  .homura-whatsnew-advisory {
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(225, 29, 72, 0.14);
+    border: 1px solid rgba(244, 63, 94, 0.36);
+    color: #fecdd3;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .homura-whatsnew-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    padding-right: 4px;
+    max-height: 330px;
+  }
+
+  .homura-whatsnew-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--homura-bg-elevated, #211e2b) 78%, transparent);
+    border: 1px solid var(--homura-glass-border);
+  }
+
+  .homura-whatsnew-item-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .homura-whatsnew-tag {
+    flex-shrink: 0;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--homura-flame-primary) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--homura-flame-primary) 42%, transparent);
+    color: var(--homura-flame-secondary);
+  }
+
+  .homura-whatsnew-item-head strong {
+    font-size: 13px;
+    color: var(--homura-text-primary);
+  }
+
+  .homura-whatsnew-item p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--homura-text-muted);
+  }
+
+  .homura-whatsnew-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--homura-glass-border);
+  }
+
+  .homura-whatsnew-foot-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
   .homura-security-update-strip {
     display: flex;
     align-items: center;

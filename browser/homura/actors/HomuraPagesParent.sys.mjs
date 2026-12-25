@@ -34,6 +34,7 @@ import {
 } from "resource://homura/shared/startpage-core.mjs";
 import { ThemeForge } from "resource://homura/ThemeForge.sys.mjs";
 import { HomuraProfiles } from "resource://homura/HomuraProfiles.sys.mjs";
+import { BrowserMigrationEngine } from "resource://homura/BrowserMigrationEngine.sys.mjs";
 import { sanitizeTheme } from "resource://homura/shared/theme-core.mjs";
 import { HomuraUpdater } from "resource://homura/HomuraUpdater.sys.mjs";
 import { BurnerTabs } from "resource://homura/BurnerTabs.sys.mjs";
@@ -689,6 +690,12 @@ export class HomuraPagesParent extends JSWindowActorParent {
         });
       }
 
+      case "HomuraPages:OpenWhatsNew": {
+        this._getChromeWindow()?.focus?.();
+        Services.obs.notifyObservers(null, "homura-show-whats-new", "");
+        return true;
+      }
+
       case "HomuraPages:GetMetrics": {
         const win = this._getChromeWindow();
         const gBrowser = win?.gBrowser;
@@ -1289,6 +1296,14 @@ export class HomuraPagesParent extends JSWindowActorParent {
         return true;
       }
 
+      case "HomuraPages:DiscoverBrowserSources": {
+        return await BrowserMigrationEngine.discoverSources();
+      }
+
+      case "HomuraPages:RunBrowserMigration": {
+        return await BrowserMigrationEngine.migrateFromSource(message.data || {});
+      }
+
       case "HomuraPages:ImportBrowserData": {
         const d = message.data || {};
         const kind = String(d.kind || "bookmarks_file");
@@ -1309,30 +1324,15 @@ export class HomuraPagesParent extends JSWindowActorParent {
           return { ok: true, kind, importedCount: added, totalFound: entries.length };
         }
 
+        if (kind === "autodetect") {
+          return await BrowserMigrationEngine.migrateAllDetected({
+            enableHistoryIfImported: Boolean(d.enableHistory),
+          });
+        }
+
         let parsed = [];
         let sourcesDetected = [];
-        if (kind === "autodetect") {
-          const localApp = PathUtils.localApplicationDataDir;
-          const candidates = [
-            { name: "Microsoft Edge", file: PathUtils.join(localApp, "Microsoft", "Edge", "User Data", "Default", "Bookmarks") },
-            { name: "Google Chrome", file: PathUtils.join(localApp, "Google", "Chrome", "User Data", "Default", "Bookmarks") },
-            { name: "Brave", file: PathUtils.join(localApp, "BraveSoftware", "Brave-Browser", "User Data", "Default", "Bookmarks") },
-          ];
-          for (const cand of candidates) {
-            try {
-              if (await IOUtils.exists(cand.file)) {
-                const raw = await IOUtils.readUTF8(cand.file);
-                const list = parseChromiumBookmarksJson(raw);
-                if (list.length > 0) {
-                  sourcesDetected.push(`${cand.name} (${list.length})`);
-                  parsed.push(...list.map((b) => ({ ...b, folder: `${cand.name} · ${b.folder || "Favorites"}` })));
-                }
-              }
-            } catch {
-              // Permission or missing path
-            }
-          }
-        } else {
+        {
           const txt = String(d.content || "");
           parsed = txt.trim().startsWith("{") ? parseChromiumBookmarksJson(txt) : parseNetscapeBookmarksHtml(txt);
         }

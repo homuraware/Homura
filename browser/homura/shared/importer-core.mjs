@@ -151,3 +151,103 @@ export function parseLoginsCsv(csvText, maxItems = 1000) {
   }
   return entries;
 }
+
+const CHROME_EPOCH_OFFSET_US = 11644473600000000;
+
+/**
+ * Convert Chromium microsecond Windows-epoch timestamp to JS Date cleanly.
+ */
+export function chromeTimeToDate(chromeMicros, fallbackDate = new Date()) {
+  const us = Number(chromeMicros);
+  if (!Number.isFinite(us) || us <= CHROME_EPOCH_OFFSET_US) {
+    return fallbackDate;
+  }
+  const ms = Math.floor((us - CHROME_EPOCH_OFFSET_US) / 1000);
+  const now = Date.now();
+  if (ms <= 0) return fallbackDate;
+  return new Date(Math.min(ms, now));
+}
+
+/**
+ * Convert Gecko PRTime (UNIX microseconds) to JS Date cleanly.
+ */
+export function prTimeToDate(prMicros, fallbackDate = new Date()) {
+  const us = Number(prMicros);
+  if (!Number.isFinite(us) || us <= 0) return fallbackDate;
+  const ms = Math.floor(us / 1000);
+  const now = Date.now();
+  return new Date(Math.min(ms, now));
+}
+
+/**
+ * Parse a Gecko profiles.ini file into normalized profile entries.
+ */
+export function parseProfilesIniText(iniText, baseAppDir) {
+  const cleanBase = String(baseAppDir || "").replace(/[\\/]+$/, "");
+  const sep = cleanBase.includes("\\") ? "\\" : "/";
+  const lines = String(iniText || "").split(/\r?\n/);
+  const profiles = [];
+  let cur = null;
+
+  const flush = () => {
+    if (cur && cur.path) {
+      const joined = cur.isRelative
+        ? `${cleanBase}${sep}${cur.path.replace(/[\\/]+/g, sep)}`
+        : cur.path;
+      profiles.push({
+        id: cur.path,
+        name: cur.name || "Default",
+        path: joined,
+        isDefault: Boolean(cur.isDefault),
+      });
+    }
+    cur = null;
+  };
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith(";") || line.startsWith("#")) continue;
+    const sec = line.match(/^\[([^\]]+)\]$/);
+    if (sec) {
+      flush();
+      if (/^Profile\d+$/i.test(sec[1])) {
+        cur = { name: "", path: "", isRelative: true, isDefault: false };
+      }
+      continue;
+    }
+    if (!cur) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const k = line.slice(0, eq).trim().toLowerCase();
+    const v = line.slice(eq + 1).trim();
+    if (k === "name") cur.name = v;
+    else if (k === "path") cur.path = v;
+    else if (k === "isrelative") cur.isRelative = v !== "0";
+    else if (k === "default") cur.isDefault = v === "1";
+  }
+  flush();
+  return profiles;
+}
+
+/**
+ * Extract profile folder ids & display names from Chromium `Local State` JSON.
+ */
+export function parseChromeLocalStateProfiles(localStateJson) {
+  try {
+    const doc = typeof localStateJson === "string" ? JSON.parse(localStateJson) : localStateJson;
+    const cache = doc?.profile?.info_cache;
+    if (!cache || typeof cache !== "object") return [];
+    const out = [];
+    for (const [dirName, meta] of Object.entries(cache)) {
+      if (!dirName) continue;
+      out.push({
+        id: dirName,
+        name: String(meta?.name || dirName).trim() || dirName,
+        userName: String(meta?.user_name || "").trim(),
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
