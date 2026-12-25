@@ -947,13 +947,14 @@ test("Custom Workspaces: creates unique slugs, preserves defaults, and deletes s
 });
 
 test("Per-Theme Scene Artwork: distinct animated scenes per preset while dark-flames-night stays unchanged", () => {
-  assert.equal(SCENE_STYLES.length, 6);
+  assert.equal(SCENE_STYLES.length, 7);
   assert.equal(resolveSceneStyle(THEME_PRESETS["dark-flames-night"]), "nightfall-default");
   assert.equal(resolveSceneStyle(THEME_PRESETS["blood-moon-gothic"]), "blood-moon");
   assert.equal(resolveSceneStyle(THEME_PRESETS["cinder-ash"]), "cinder-forge");
   assert.equal(resolveSceneStyle(THEME_PRESETS["obsidian-frost"]), "aurora-frost");
   assert.equal(resolveSceneStyle(THEME_PRESETS["neon-ember-arcade"]), "synth-grid");
   assert.equal(resolveSceneStyle(THEME_PRESETS["sunset-phoenix"]), "phoenix-halo");
+  assert.equal(resolveSceneStyle(THEME_PRESETS["celestial-quartz"]), "crystal-prism");
 
   // Explicit override + unsafe value fallback
   assert.equal(
@@ -974,6 +975,13 @@ test("Per-Theme Scene Artwork: distinct animated scenes per preset while dark-fl
   assert.equal(frostSparks.scene, "aurora-frost");
   assert.equal(frostSparks.direction, "drift");
   assert.notDeepEqual(frostSparks.colors, defaultSparks.colors);
+
+  const crystalSparks = getSparkProfile(THEME_PRESETS["celestial-quartz"]);
+  assert.equal(crystalSparks.scene, "crystal-prism");
+  assert.equal(crystalSparks.direction, "drift");
+  assert.equal(crystalSparks.twinkle, true);
+  assert.ok(crystalSparks.colors.includes("255, 255, 255"));
+  assert.ok(crystalSparks.colors.includes("94, 234, 212"));
 
   // Default Nightfall menu SVG keeps static crescent with zero <animate>
   const defaultSvg = buildSceneSvgString(THEME_PRESETS["dark-flames-night"], {
@@ -1015,6 +1023,22 @@ test("Per-Theme Scene Artwork: distinct animated scenes per preset while dark-fl
   assert.ok(signatures.get("synth-grid").includes("#synth-grid-gridStroke"));
   assert.ok(signatures.get("phoenix-halo").includes("phoenix-halo-wingOuter"));
   assert.ok(signatures.get("phoenix-halo").includes("scene-corona-group"));
+  assert.ok(signatures.get("crystal-prism").includes("crystal-prism-rainbowSweep"));
+  assert.ok(signatures.get("crystal-prism").includes("crystal-prism-quartzLeft"));
+  assert.ok(signatures.get("crystal-prism").includes("crystal-prism-quartzRight"));
+  assert.ok(signatures.get("crystal-prism").includes("crystal-prism-starDust"));
+
+  const prismChromeCss = fs.readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "browser", "homura", "styles", "dark-flames.css"),
+    "utf8"
+  );
+  assert.match(prismChromeCss, /homura-scene-style="crystal-prism"/);
+  assert.match(prismChromeCss, /homuraCrystalDustA/);
+  assert.match(prismChromeCss, /homuraCrystalDustB/);
+
+  const beta092Notes = getBuiltinReleaseChangelog("0.9.2-beta.4");
+  assert.equal(beta092Notes.version, "0.9.2-beta.4");
+  assert.match(beta092Notes.title, /Celestial Quartz/i);
 
   // Default Dark Flames at Night ("style 1") uses Seamless Scene bar + Floating Pills tab shape
   const defaultClean = sanitizeTheme(THEME_PRESETS["dark-flames-night"]);

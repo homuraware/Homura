@@ -4,7 +4,7 @@
  * HomuraUpdaterUi, and automated unit tests.
  */
 
-export const HOMURA_VERSION = "0.9.1-beta.4";
+export const HOMURA_VERSION = "0.9.2-beta.4";
 export const HOMURA_GECKO_BASE = "140.17.1";
 export const HOMURA_NEWTAB_URL = "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml";
 export const DEFAULT_GITHUB_REPO = "homuraware/Homura";
@@ -369,6 +369,26 @@ export const SETTINGS_PREF_MAP = Object.freeze({
  * remote release markdown has no detailed bullet list.
  */
 export const RELEASE_CHANGELOG = Object.freeze({
+  "0.9.2-beta.4": {
+    title: "Celestial Quartz Theme Forge Preset & Pastel Fairy Dust",
+    highlights: [
+      {
+        tag: "THEME FORGE",
+        title: "New Celestial Quartz Preset (Crystals, Stars & Rainbow Pastel)",
+        body: "Added Celestial Quartz to Theme Forge: cool stormy grey surfaces paired with bright pearl-white faceted quartz crystals, twinkling 4-point stars, seafoam teal highlights, and a soft rainbow pastel gradient sweep across Start Page, Add-ons, Settings, and menus.",
+      },
+      {
+        tag: "CHROME FX",
+        title: "Ultra-Light Animated Fairy-Dust Top Bar Glitter",
+        body: "Added GPU-composited pinpoint white and rainbow pastel fairy-dust glints that twinkle gently across the browser top bar without impacting menu hover responsiveness.",
+      },
+      {
+        tag: "0.9.1-BETA",
+        title: "Includes All Recent Fixes & Features",
+        body: "Includes fixed Welcome Tour replay in Settings -> Updates, Theme Forge What's New popup, full multi-browser bookmarks/passwords/history/search importer, Multi-Profile switcher, Status Telemetry Bar, Flame throbbers, and working about:legal buttons.",
+      },
+    ],
+  },
   "0.9.1-beta.4": {
     title: "Welcome Tour Replay Fix & Updater Reliability",
     highlights: [

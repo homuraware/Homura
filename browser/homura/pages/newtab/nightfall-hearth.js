@@ -1279,9 +1279,10 @@ function setupEmberParticles() {
         }
       }
       const rgb = palette[s.idx % palette.length];
+      const tw = profile.twinkle ? 0.45 + 0.55 * Math.sin(tick * 2.2 + s.phase) : 1;
       ctx.beginPath();
       ctx.arc(s.x * canvas.width, s.y * canvas.height, s.radius, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${rgb}, ${s.alpha.toFixed(3)})`;
+      ctx.fillStyle = `rgba(${rgb}, ${(s.alpha * tw).toFixed(3)})`;
       ctx.fill();
     }
     rafId = requestAnimationFrame(frame);

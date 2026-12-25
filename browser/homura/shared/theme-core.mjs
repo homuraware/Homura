@@ -321,6 +321,52 @@ export const THEME_PRESETS = Object.freeze({
       monoFont: "Cascadia Mono, Consolas, monospace",
     },
   },
+  "celestial-quartz": {
+    id: "celestial-quartz",
+    name: "Celestial Quartz",
+    author: "Homura",
+    version: 1,
+    colors: {
+      bgVoid: "#1B1F29",
+      bgSurface: "#242936",
+      bgElevated: "#2F3646",
+      tabActiveBg: "#394254",
+      flamePrimary: "#4EEAD8",
+      flameSecondary: "#E8B8FF",
+      flameCrimson: "#F9A8D4",
+      borderSubtle: "#4A5468",
+      textPrimary: "#F8FAFC",
+      textMuted: "#C4CDD9",
+      ramCool: "#5EEAD4",
+      ramWarm: "#FDE68A",
+      ramHot: "#FDA4AF",
+      ramAsh: "#94A3B8",
+    },
+    gradient: {
+      enabled: true,
+      angleDeg: 118,
+      start: "#283540",
+      mid: "#242834",
+      end: "#352C3D",
+      chromeImage: "",
+      newTabImage: "",
+    },
+    geometry: {
+      radiusPx: 10,
+      tabHeightPx: 36,
+      glowIntensity: 0.84,
+      density: "compact",
+    },
+    effects: {
+      windowsMica: true,
+      emberParticles: true,
+      chromeBlurPx: 14,
+    },
+    typography: {
+      uiFont: "Segoe UI Variable, Segoe UI, system-ui, sans-serif",
+      monoFont: "Cascadia Mono, Consolas, monospace",
+    },
+  },
 });
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;

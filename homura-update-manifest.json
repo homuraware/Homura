@@ -1,31 +1,31 @@
 {
     "schema":  1,
-    "version":  "0.9.1-beta.4",
+    "version":  "0.9.2-beta.4",
     "geckoVersion":  "140.17.1",
-    "title":  "Homura v0.9.1-beta.4",
+    "title":  "Homura v0.9.2-beta.4",
     "channel":  "beta",
     "mandatorySecurity":  false,
     "minSafeVersion":  "",
     "securityAdvisory":  "",
-    "releaseNotes":  "Fix Launch Welcome Tour replay button after dismissing with Don\u0027t show again or Not now, unify Tour auto-import counts across Chrome/Edge/Brave/Opera/Vivaldi/Gecko, and include all 0.9.1-beta features (What\u0027s New popup, cross-browser importer, multi-profile switcher, status telemetry bar, flame throbbers, and working about:legal buttons).",
-    "publishedAt":  "2026-12-25T19:26:14.2678646Z",
-    "htmlUrl":  "https://github.com/homuraware/Homura/releases/tag/v0.9.1-beta.4",
+    "releaseNotes":  "Added Celestial Quartz to Theme Forge: cool stormy grey paired with bright pearl-white crystals, twinkling 4-point stars, rainbow pastel gradient sweep, and ultra-light animated fairy-dust glitter across the browser top bar.",
+    "publishedAt":  "2026-12-25T19:35:02.2942287Z",
+    "htmlUrl":  "https://github.com/homuraware/Homura/releases/tag/v0.9.2-beta.4",
     "packages":  {
                      "hotfix":  {
                                     "name":  "Homura-Hotfix-win64.zip",
-                                    "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.4/Homura-Hotfix-win64.zip",
-                                    "sha256":  "7f8e3b67df0f88ac3f61f57174387b9914efbabf854284a68560f7defb7adbb8",
-                                    "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.4/Homura-Hotfix-win64.zip.sha256",
-                                    "size":  24375763,
+                                    "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.2-beta.4/Homura-Hotfix-win64.zip",
+                                    "sha256":  "645972119d50f5670045da1380d6609578d24a50e7d3a0f04cafe20cec42d49a",
+                                    "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.2-beta.4/Homura-Hotfix-win64.zip.sha256",
+                                    "size":  24381542,
                                     "requiresBaseVersion":  "140.17.1",
                                     "minCompatibleVersion":  ""
                                 },
                      "full":  {
                                   "name":  "Homura-Portable-win64.zip",
-                                  "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.4/Homura-Portable-win64.zip",
-                                  "sha256":  "91bb388678e52c439b74caccee7ed4319de00307996b57c3eadce1096069ade0",
-                                  "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.1-beta.4/Homura-Portable-win64.zip.sha256",
-                                  "size":  104208218
+                                  "url":  "https://github.com/homuraware/Homura/releases/download/v0.9.2-beta.4/Homura-Portable-win64.zip",
+                                  "sha256":  "ea269f30aee141469e09571e6c64c8347e7d703ec2f87c5bc67e7716302f36d2",
+                                  "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v0.9.2-beta.4/Homura-Portable-win64.zip.sha256",
+                                  "size":  104213997
                               }
                  }
 }

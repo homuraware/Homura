@@ -36,6 +36,7 @@ const PRESET_TAGLINES = {
   "obsidian-frost": "Aurora Sapphire · Cyan · Orchid",
   "neon-ember-arcade": "Synth Violet · Arcade Flame",
   "sunset-phoenix": "Golden Hour · Berry · Phoenix",
+  "celestial-quartz": "Stormy Grey · White Crystals · Rainbow Pastel",
 };
 
 const IS_EMBEDDED_ADDONS = new URLSearchParams(window.location.search).get("embedded") === "addons";
@@ -486,9 +487,10 @@ function setupEmberParticles() {
         }
       }
       const rgb = palette[s.idx % palette.length];
+      const tw = profile.twinkle ? 0.45 + 0.55 * Math.sin(tick * 2.2 + s.phase) : 1;
       ctx.beginPath();
       ctx.arc(s.x * canvas.width, s.y * canvas.height, s.radius, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${rgb}, ${s.alpha.toFixed(3)})`;
+      ctx.fillStyle = `rgba(${rgb}, ${(s.alpha * tw).toFixed(3)})`;
       ctx.fill();
     }
     rafId = requestAnimationFrame(frame);

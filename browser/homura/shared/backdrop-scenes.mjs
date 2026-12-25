@@ -19,6 +19,7 @@ export const SCENE_STYLES = Object.freeze([
   { id: "aurora-frost", label: "Obsidian Polar Aurora & Ice" },
   { id: "synth-grid", label: "Neon Synthwave Sun & Grid" },
   { id: "phoenix-halo", label: "Sunset Phoenix Wing Halo" },
+  { id: "crystal-prism", label: "Celestial Quartz & Rainbow Crystals" },
 ]);
 
 export const PRESET_SCENE_MAP = Object.freeze({
@@ -28,6 +29,7 @@ export const PRESET_SCENE_MAP = Object.freeze({
   "obsidian-frost": "aurora-frost",
   "neon-ember-arcade": "synth-grid",
   "sunset-phoenix": "phoenix-halo",
+  "celestial-quartz": "crystal-prism",
 });
 
 const VALID_SCENE_IDS = new Set(SCENE_STYLES.map((s) => s.id));
@@ -102,11 +104,19 @@ export function getSparkProfile(theme) {
     "cinder-forge": { speedScale: 1.15, swayScale: 1.75, direction: "up" },
     "synth-grid": { speedScale: 1.25, swayScale: 0.55, direction: "up" },
     "phoenix-halo": { speedScale: 1.08, swayScale: 2.25, direction: "up" },
+    "crystal-prism": {
+      speedScale: 0.58,
+      swayScale: 1.85,
+      direction: "drift",
+      twinkle: true,
+      colors: ["255, 255, 255", "94, 234, 212", "232, 184, 255", "251, 207, 232", "254, 240, 138"],
+    },
   };
+  const chosen = profiles[scene] || { speedScale: 1, swayScale: 1, direction: "up" };
   return {
     scene,
     colors,
-    ...(profiles[scene] || { speedScale: 1, swayScale: 1, direction: "up" }),
+    ...chosen,
   };
 }
 
@@ -150,6 +160,11 @@ function resolvePalette(theme, variant, backdropMode) {
     top = "#0b0914";
     mid = "#19122b";
     bot = "#241328";
+  }
+  if (scene === "crystal-prism" && !isMinimal && !isSolar && grad.enabled !== false) {
+    top = safeHex(grad.start, "#252D38");
+    mid = safeHex(grad.mid, "#212632");
+    bot = safeHex(grad.end, "#30293A");
   }
   if (isSolar && variant === "page") {
     top = "#7c3f0c";
@@ -798,6 +813,168 @@ export function buildSceneTree(theme, opts = {}) {
         },
         gridLines
       )
+    );
+    return { defs, layers, pal };
+  }
+
+  if (pal.scene === "crystal-prism") {
+    if (useFilters) {
+      defs.push(
+        n("filter", { id: id("prismBlur"), x: "-30%", y: "-30%", width: "160%", height: "160%" }, [
+          n("feGaussianBlur", { stdDeviation: String(blurRadiusLarge) }),
+        ])
+      );
+    }
+    defs.push(
+      n("linearGradient", { id: id("rainbowSweep"), x1: "0%", y1: "12%", x2: "100%", y2: "88%" }, [
+        n("stop", { offset: "0%", "stop-color": "#5EEAD4", "stop-opacity": "0.24" }),
+        n("stop", { offset: "24%", "stop-color": "#BAE6FD", "stop-opacity": "0.18" }),
+        n("stop", { offset: "48%", "stop-color": "#E9D5FF", "stop-opacity": "0.22" }),
+        n("stop", { offset: "72%", "stop-color": "#FBCFE8", "stop-opacity": "0.20" }),
+        n("stop", { offset: "88%", "stop-color": "#FEF08A", "stop-opacity": "0.14" }),
+        n("stop", { offset: "100%", "stop-color": "#A7F3D0", "stop-opacity": "0.20" }),
+      ]),
+      n("linearGradient", { id: id("prismVeil"), x1: "10%", y1: "80%", x2: "90%", y2: "15%" }, [
+        n("stop", { offset: "0%", "stop-color": "#FFFFFF", "stop-opacity": "0.06" }),
+        n("stop", { offset: "38%", "stop-color": pal.p, "stop-opacity": "0.18" }),
+        n("stop", { offset: "68%", "stop-color": pal.s, "stop-opacity": "0.16" }),
+        n("stop", { offset: "100%", "stop-color": pal.c, "stop-opacity": "0.12" }),
+      ]),
+      n("radialGradient", { id: id("crystalHaloL"), cx: "16%", cy: "78%", r: "34%" }, [
+        n("stop", { offset: "0%", "stop-color": "#FFFFFF", "stop-opacity": "0.28" }),
+        n("stop", { offset: "42%", "stop-color": "#5EEAD4", "stop-opacity": "0.20" }),
+        n("stop", { offset: "100%", "stop-color": pal.voidHex, "stop-opacity": "0" }),
+      ]),
+      n("radialGradient", { id: id("crystalHaloR"), cx: "86%", cy: "74%", r: "36%" }, [
+        n("stop", { offset: "0%", "stop-color": "#FFFFFF", "stop-opacity": "0.24" }),
+        n("stop", { offset: "40%", "stop-color": "#E9D5FF", "stop-opacity": "0.18" }),
+        n("stop", { offset: "72%", "stop-color": "#FBCFE8", "stop-opacity": "0.12" }),
+        n("stop", { offset: "100%", "stop-color": pal.voidHex, "stop-opacity": "0" }),
+      ]),
+      n("linearGradient", { id: id("quartzLight"), x1: "0%", y1: "0%", x2: "100%", y2: "100%" }, [
+        n("stop", { offset: "0%", "stop-color": "#FFFFFF", "stop-opacity": "0.92" }),
+        n("stop", { offset: "45%", "stop-color": "#E2E8F0", "stop-opacity": "0.52" }),
+        n("stop", { offset: "100%", "stop-color": "#94A3B8", "stop-opacity": "0.18" }),
+      ]),
+      n("linearGradient", { id: id("quartzTeal"), x1: "0%", y1: "0%", x2: "100%", y2: "100%" }, [
+        n("stop", { offset: "0%", "stop-color": "#FFFFFF", "stop-opacity": "0.86" }),
+        n("stop", { offset: "38%", "stop-color": "#99F6E4", "stop-opacity": "0.55" }),
+        n("stop", { offset: "100%", "stop-color": "#5EEAD4", "stop-opacity": "0.16" }),
+      ]),
+      n("linearGradient", { id: id("quartzPastel"), x1: "0%", y1: "0%", x2: "100%", y2: "100%" }, [
+        n("stop", { offset: "0%", "stop-color": "#FFFFFF", "stop-opacity": "0.84" }),
+        n("stop", { offset: "42%", "stop-color": "#E9D5FF", "stop-opacity": "0.54" }),
+        n("stop", { offset: "78%", "stop-color": "#FBCFE8", "stop-opacity": "0.42" }),
+        n("stop", { offset: "100%", "stop-color": "#FEF08A", "stop-opacity": "0.18" }),
+      ])
+    );
+
+    const prismOp = dimOp || (isCompactMenu ? "0.72" : "0.94");
+    layers.push(
+      n("rect", { width: "1440", height: "900", fill: `url(#${id("rainbowSweep")})`, opacity: dimOp || (isCompactMenu ? "0.62" : "0.86") }),
+      n(
+        "path",
+        {
+          class: "scene-aurora-sway",
+          d: "M-80,310 C220,165 560,295 880,155 C1150,40 1350,185 1520,105 L1520,420 C1220,485 930,315 620,440 C310,565 60,415 -80,470 Z",
+          fill: `url(#${id("prismVeil")})`,
+          filter: useFilters ? `url(#${id("prismBlur")})` : undefined,
+          opacity: dimOp || (isCompactMenu ? "0.55" : "0.82"),
+        },
+        shouldSmil ? [smilTranslate("-14 0; 14 -6; -14 0", "14s")] : []
+      ),
+      n("rect", { width: "1440", height: "900", fill: `url(#${id("crystalHaloL")})` }),
+      n("rect", { width: "1440", height: "900", fill: `url(#${id("crystalHaloR")})` })
+    );
+
+    // Twinkling stars + extra delicate white & rainbow pastel fairy-dust pinpoints
+    layers.push(buildStarsGroup(starCoords, "#FFFFFF", shouldSmil, pal.isMinimal, true));
+    const pastelDustCoords = [
+      [88, 155, 1.3, "#FFFFFF", 0.72],
+      [195, 58, 1.1, "#5EEAD4", 0.65],
+      [258, 198, 1.4, "#E9D5FF", 0.58],
+      [345, 128, 1.0, "#FBCFE8", 0.62],
+      [485, 76, 1.3, "#FEF08A", 0.52],
+      [562, 182, 1.1, "#FFFFFF", 0.66],
+      [698, 62, 1.4, "#BAE6FD", 0.6],
+      [755, 165, 1.0, "#5EEAD4", 0.54],
+      [895, 58, 1.2, "#FBCFE8", 0.64],
+      [942, 194, 1.3, "#FFFFFF", 0.6],
+      [1045, 118, 1.1, "#E9D5FF", 0.62],
+      [1218, 72, 1.4, "#5EEAD4", 0.68],
+      [1272, 192, 1.1, "#FEF08A", 0.55],
+      [1378, 148, 1.3, "#FFFFFF", 0.7],
+      [148, 322, 1.1, "#BAE6FD", 0.48],
+      [1285, 315, 1.2, "#FBCFE8", 0.5],
+    ];
+    layers.push(
+      n(
+        "g",
+        { id: id("starDust"), class: "backdrop-stars", opacity: dimOp || (isCompactMenu ? "0.7" : "0.95") },
+        pastelDustCoords.map(([cx, cy, r, fill, op], idx) =>
+          n(
+            "circle",
+            {
+              class: idx % 2 === 0 ? "scene-star scene-twinkle-a" : "scene-star scene-twinkle-b",
+              cx,
+              cy,
+              r,
+              fill,
+              opacity: op,
+            },
+            shouldSmil ? [smilOpacity(`${(op * 0.35).toFixed(2)};${op.toFixed(2)};${(op * 0.35).toFixed(2)}`, `${5 + (idx % 4)}s`, `${(idx * 0.4).toFixed(1)}s`)] : []
+          )
+        )
+      )
+    );
+
+    const crystalShard = (pts, ridgePts, fillUrl, op = "0.86") =>
+      n("g", { opacity: dimOp || op }, [
+        n("polygon", {
+          points: pts,
+          fill: fillUrl,
+          stroke: "#FFFFFF",
+          "stroke-opacity": "0.52",
+          "stroke-width": "1.2",
+          "stroke-linejoin": "round",
+        }),
+        n("polyline", {
+          points: ridgePts,
+          fill: "none",
+          stroke: "#FFFFFF",
+          "stroke-opacity": "0.74",
+          "stroke-width": "1",
+        }),
+      ]);
+
+    // Left Crystal Cluster (white quartz + teal + pastel prism)
+    layers.push(
+      n("g", { id: id("quartzLeft"), class: "scene-breathe-glow", opacity: prismOp }, [
+        crystalShard("24,845 78,560 142,615 112,845", "78,560 94,700 80,845", `url(#${id("quartzLight")})`, "0.82"),
+        crystalShard("96,855 156,625 224,675 186,855", "156,625 168,740 152,855", `url(#${id("quartzTeal")})`, "0.76"),
+        crystalShard("168,865 232,685 288,735 245,865", "232,685 234,775 216,865", `url(#${id("quartzPastel")})`, "0.74"),
+        crystalShard("-10,855 44,660 94,710 66,855", "44,660 52,760 36,855", `url(#${id("quartzPastel")})`, "0.68"),
+      ]),
+      // Right Crystal Cluster (white quartz + lavender/pink pastel + teal)
+      n("g", { id: id("quartzRight"), class: "scene-breathe-glow", opacity: prismOp }, [
+        crystalShard("1308,850 1372,540 1435,595 1408,850", "1372,540 1364,695 1378,850", `url(#${id("quartzLight")})`, "0.84"),
+        crystalShard("1232,855 1296,605 1358,660 1326,855", "1296,605 1298,730 1282,855", `url(#${id("quartzPastel")})`, "0.76"),
+        crystalShard("1162,865 1222,670 1278,722 1244,865", "1222,670 1226,768 1210,865", `url(#${id("quartzTeal")})`, "0.72"),
+      ]),
+      // Small translucent pastel crystal diamonds floating gently in sky
+      crystalShard("318,242 332,216 346,242 332,272", "332,216 332,272", `url(#${id("quartzLight")})`, "0.52"),
+      crystalShard("1108,214 1124,186 1140,214 1124,246", "1124,186 1124,246", `url(#${id("quartzTeal")})`, "0.48"),
+      // Cool stormy grey layered hills anchoring bottom edge cleanly
+      n("path", {
+        d: "M-20,705 C260,645 580,745 920,675 C1180,625 1340,680 1460,655 L1460,900 L-20,900 Z",
+        fill: pal.surfHex,
+        opacity: dimOp || (isCompactMenu ? "0.76" : "0.88"),
+      }),
+      n("path", {
+        d: "M-20,765 C360,720 710,810 1120,730 C1280,698 1390,728 1460,712 L1460,900 L-20,900 Z",
+        fill: pal.voidHex,
+        opacity: dimOp || (isCompactMenu ? "0.88" : "0.96"),
+      })
     );
     return { defs, layers, pal };
   }

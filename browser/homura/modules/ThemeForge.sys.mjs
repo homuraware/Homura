@@ -5,6 +5,7 @@
 
 import {
   THEME_PRESETS,
+  resolveSceneStyle,
   resolveScheduledThemeId,
   sanitizeTheme,
   themeToCssVars,
@@ -135,6 +136,8 @@ export const ThemeForge = {
           : v;
       doc.documentElement.style.setProperty(k, resolved);
     }
+    doc.documentElement.setAttribute("homura-theme-preset", clean.id);
+    doc.documentElement.setAttribute("homura-scene-style", resolveSceneStyle(clean));
     doc.documentElement.setAttribute("homura-density", clean.geometry.density);
     doc.documentElement.setAttribute("homura-bar-style", clean.geometry.barStyle);
     doc.documentElement.setAttribute("homura-tab-style", clean.geometry.tabStyle);
