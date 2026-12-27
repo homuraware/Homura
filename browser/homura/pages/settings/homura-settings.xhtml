@@ -74,6 +74,14 @@
               <option value="disabled">System Default DNS</option>
             </select>
           </label>
+          <label class="field">
+            <span>Cross-Origin Referrer Policy</span>
+            <select data-pref="privacy.crossOriginReferrerTrim">
+              <option value="2">Strict Origin-Only on Cross-Site Navigation (Recommended)</option>
+              <option value="1">Strip Path &amp; Query on Downgrade</option>
+              <option value="0">Send Full Referrer (Legacy Compatibility)</option>
+            </select>
+          </label>
         </div>
 
         <div class="card">
@@ -140,6 +148,17 @@
             </select>
           </label>
           <label class="toggle"><span>Hardware Video Acceleration (AV1 / VP9 / D3D11)</span><input type="checkbox" data-pref="performance.hardwareVideoDecode" /></label>
+          <label class="field">
+            <span>Instant Back/Forward Page Cache (bfcache Pages)</span>
+            <select data-pref="performance.bfcachePages">
+              <option value="0">0 Pages — Lowest RAM Usage</option>
+              <option value="1">1 Page — Fast Back/Forward + Lean RAM (Recommended)</option>
+              <option value="2">2 Pages — Rapid Tab Navigation</option>
+              <option value="4">4 Pages — Maximum Navigation Snappiness</option>
+              <option value="-1">Auto — Engine Managed</option>
+            </select>
+          </label>
+          <label class="toggle"><span>HTTP/3 QUIC Low-Latency Networking</span><input type="checkbox" data-pref="performance.http3Enabled" /></label>
           <label class="toggle"><span>Restore Non-Burner Tabs on Startup (Keeps Disk History Off)</span><input type="checkbox" data-pref="performance.restoreNonBurnerSession" /></label>
         </div>
       </section>
@@ -196,6 +215,30 @@
           </div>
         </div>
 
+        <div class="card" id="settings-accessibility-card">
+          <h2>Ease of Access &amp; Keyboard Shortcuts</h2>
+          <p class="meta-line">Tune toolbar readability, keyboard focus highlights, and animation motion across Homura.</p>
+          <label class="field">
+            <span>Browser Chrome Scale</span>
+            <select data-pref="appearance.uiScalePct">
+              <option value="90">90% — Compact High-Density</option>
+              <option value="100">100% — Standard Default (Recommended)</option>
+              <option value="110">110% — Comfortable Sizing</option>
+              <option value="125">125% — Large Accessibility</option>
+            </select>
+          </label>
+          <label class="toggle"><span>High-Contrast Keyboard Focus Rings</span><input type="checkbox" data-pref="appearance.highContrastFocus" /></label>
+          <label class="toggle"><span>Reduce Motion (Disable Glitter, Starfield &amp; UI Transitions)</span><input type="checkbox" data-pref="appearance.reduceMotion" /></label>
+          <div class="shortcut-pills-grid">
+            <div class="shortcut-pill"><kbd>Ctrl+K</kbd><span>Command Palette</span></div>
+            <div class="shortcut-pill"><kbd>Alt+V</kbd><span>Vertical Tabs</span></div>
+            <div class="shortcut-pill"><kbd>Ctrl+Alt+S</kbd><span>Split View</span></div>
+            <div class="shortcut-pill"><kbd>Ctrl+Alt+R</kbd><span>Reader Mode</span></div>
+            <div class="shortcut-pill"><kbd>Ctrl+Shift+S</kbd><span>Screenshot PNG</span></div>
+            <div class="shortcut-pill"><kbd>Ctrl+Shift+T</kbd><span>Reopen Closed Tab</span></div>
+          </div>
+        </div>
+
         <div class="card" id="settings-toolbar-card">
           <h2>Toolbar Buttons (Pinned on Top Bar)</h2>
           <p class="meta-line">Choose which Homura buttons stay pinned next to the address bar. Hidden tools stay ready inside <strong>☰</strong> and Ctrl+K.</p>
@@ -241,7 +284,7 @@
 
         <div class="card">
           <h2>GitHub Push Updater</h2>
-          <p class="meta-line">Installed Build: <strong id="current-version-label">0.9.2-beta.4</strong></p>
+          <p class="meta-line">Installed Build: <strong id="current-version-label">1.0.0-beta.1</strong></p>
           <p class="meta-line">Last Check: <strong id="last-checked-label">Never</strong></p>
           <label class="field">
             <span>Update Policy</span>
@@ -299,10 +342,18 @@
             <button type="button" id="import-browser-csv-btn" class="ghost-btn">Import Passwords .csv</button>
           </div>
 
+          <div class="backup-crypto-row">
+            <label class="toggle"><span>Include Saved Passwords (Requires Passphrase Encryption)</span><input type="checkbox" id="backup-include-logins" /></label>
+            <label class="field">
+              <span>Encryption Passphrase (Optional for Settings/Bookmarks, Required for Logins — AES-256-GCM)</span>
+              <input type="password" id="backup-passphrase" class="wide-input" autocomplete="new-password" placeholder="Leave blank for plaintext .json, or enter passphrase for .homura-backup" />
+            </label>
+          </div>
+
           <div class="actions-row">
-            <button type="button" id="export-backup-btn" class="ghost-btn">Export Backup .json</button>
-            <button type="button" id="import-backup-btn" class="ghost-btn">Import Backup .json</button>
-            <input type="file" id="import-backup-file" accept=".json,application/json" hidden="hidden" />
+            <button type="button" id="export-backup-btn" class="ghost-btn">Export / Encrypt Backup</button>
+            <button type="button" id="import-backup-btn" class="ghost-btn">Import Backup (.homura-backup / .json)</button>
+            <input type="file" id="import-backup-file" accept=".homura-backup,.json,application/json" hidden="hidden" />
             <input type="file" id="import-browser-bm-file" accept=".html,.htm,.json" hidden="hidden" />
             <input type="file" id="import-browser-csv-file" accept=".csv,text/csv" hidden="hidden" />
           </div>

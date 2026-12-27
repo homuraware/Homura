@@ -53,11 +53,18 @@ import {
   planExtinguishSweep,
 } from "../../browser/homura/shared/thermal-core.mjs";
 import {
+  CHROME_GLITTER_OPTIONS,
   THEME_PRESETS,
+  resolveChromeGlitter,
   resolveScheduledThemeId,
   sanitizeTheme,
   themeToCssVars,
 } from "../../browser/homura/shared/theme-core.mjs";
+import {
+  decryptBackupBundle,
+  encryptBackupBundle,
+  isEncryptedBackupEnvelope,
+} from "../../browser/homura/shared/backup-crypto-core.mjs";
 import {
   PRESET_SCENE_MAP,
   SCENE_STYLES,
@@ -947,7 +954,7 @@ test("Custom Workspaces: creates unique slugs, preserves defaults, and deletes s
 });
 
 test("Per-Theme Scene Artwork: distinct animated scenes per preset while dark-flames-night stays unchanged", () => {
-  assert.equal(SCENE_STYLES.length, 7);
+  assert.equal(SCENE_STYLES.length, 8);
   assert.equal(resolveSceneStyle(THEME_PRESETS["dark-flames-night"]), "nightfall-default");
   assert.equal(resolveSceneStyle(THEME_PRESETS["blood-moon-gothic"]), "blood-moon");
   assert.equal(resolveSceneStyle(THEME_PRESETS["cinder-ash"]), "cinder-forge");
@@ -955,6 +962,7 @@ test("Per-Theme Scene Artwork: distinct animated scenes per preset while dark-fl
   assert.equal(resolveSceneStyle(THEME_PRESETS["neon-ember-arcade"]), "synth-grid");
   assert.equal(resolveSceneStyle(THEME_PRESETS["sunset-phoenix"]), "phoenix-halo");
   assert.equal(resolveSceneStyle(THEME_PRESETS["celestial-quartz"]), "crystal-prism");
+  assert.equal(resolveSceneStyle(THEME_PRESETS["midnight-cosmos"]), "starry-cosmos");
 
   // Explicit override + unsafe value fallback
   assert.equal(
@@ -980,8 +988,19 @@ test("Per-Theme Scene Artwork: distinct animated scenes per preset while dark-fl
   assert.equal(crystalSparks.scene, "crystal-prism");
   assert.equal(crystalSparks.direction, "drift");
   assert.equal(crystalSparks.twinkle, true);
-  assert.ok(crystalSparks.colors.includes("255, 255, 255"));
-  assert.ok(crystalSparks.colors.includes("94, 234, 212"));
+  assert.ok(crystalSparks.colors.includes("16, 232, 165"));
+  assert.ok(crystalSparks.colors.includes("168, 85, 247"));
+
+  const cosmosSparks = getSparkProfile(THEME_PRESETS["midnight-cosmos"]);
+  assert.equal(cosmosSparks.scene, "starry-cosmos");
+  assert.equal(cosmosSparks.direction, "drift");
+  assert.equal(cosmosSparks.twinkle, true);
+  assert.ok(cosmosSparks.colors.includes("255, 255, 255"));
+
+  assert.equal(CHROME_GLITTER_OPTIONS.length, 4);
+  assert.equal(resolveChromeGlitter(THEME_PRESETS["celestial-quartz"]), "fairy-dust");
+  assert.equal(resolveChromeGlitter(THEME_PRESETS["midnight-cosmos"]), "moving-stars");
+  assert.equal(resolveChromeGlitter(THEME_PRESETS["dark-flames-night"]), "none");
 
   // Default Nightfall menu SVG keeps static crescent with zero <animate>
   const defaultSvg = buildSceneSvgString(THEME_PRESETS["dark-flames-night"], {
@@ -1796,4 +1815,49 @@ test("Launch Welcome Tour resets dismissal flags, bypasses preloaded newtab, and
   const beta4Notes = getBuiltinReleaseChangelog("0.9.1-beta.4");
   assert.equal(beta4Notes.version, "0.9.1-beta.4");
   assert.ok(Array.isArray(beta4Notes.highlights) && beta4Notes.highlights.length >= 2);
+});
+
+test("1.0.0-beta.1 Features: 153.9.0esr base, encrypted .homura-backup roundtrip, Tour-style What's New, 4s security auto-close, Thermal v2, Split Resizer, Accessibility", async () => {
+  assert.equal(HOMURA_GECKO_BASE, "153.9.0");
+  const nextBetaNotes = getBuiltinReleaseChangelog("1.0.0-beta.1");
+  assert.equal(nextBetaNotes.version, "1.0.0-beta.1");
+  assert.ok(nextBetaNotes.highlights.length >= 4);
+
+  // Encrypted PBKDF2-SHA256 + AES-GCM-256 backup bundle verification
+  const sampleBundle = {
+    exportedAt: "2026-12-26T00:00:00Z",
+    settings: { privacy: { httpsOnly: true } },
+    bookmarks: [{ title: "Homura", url: "https://example.org" }],
+    logins: [{ origin: "https://example.org", username: "u", password: "secret" }],
+  };
+  const encrypted = await encryptBackupBundle(sampleBundle, "StrongPass!2026");
+  assert.equal(isEncryptedBackupEnvelope(encrypted), true);
+  assert.equal(encrypted.cipher, "AES-GCM-256");
+  assert.ok(encrypted.ciphertextB64 && !JSON.stringify(encrypted).includes("StrongPass!2026"));
+
+  await assert.rejects(() => decryptBackupBundle(encrypted, "wrong-pass"), /passphrase|corrupt/i);
+  const decrypted = await decryptBackupBundle(encrypted, "StrongPass!2026");
+  assert.deepEqual(decrypted.logins, sampleBundle.logins);
+  assert.deepEqual(decrypted.bookmarks, sampleBundle.bookmarks);
+
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const thermalSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/modules/TabThermalEngine.sys.mjs"), "utf8");
+  assert.match(thermalSrc, /memory-pressure/);
+  assert.match(thermalSrc, /planCeilingEvictions/);
+
+  const updaterSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/modules/HomuraUpdater.sys.mjs"), "utf8");
+  assert.match(updaterSrc, /deferRestart/);
+  const updaterUiSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/modules/HomuraUpdaterUi.sys.mjs"), "utf8");
+  assert.match(updaterUiSrc, /homura-whatsnew-sheet/);
+  assert.match(updaterUiSrc, /startAutoCloseCountdown/);
+  assert.match(updaterUiSrc, /For your security, Homura needs to apply/);
+
+  const wsSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/modules/WorkspaceAndTools.sys.mjs"), "utf8");
+  assert.match(wsSrc, /homura-split-resizer/);
+  assert.match(wsSrc, /--homura-split-pct/);
+
+  const bootSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/modules/HomuraBootstrap.sys.mjs"), "utf8");
+  assert.match(bootSrc, /toggleVerticalTabs/);
+  assert.match(bootSrc, /syncAccessibilityPrefs/);
+  assert.match(bootSrc, /homura-shield-stat-params/);
 });

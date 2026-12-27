@@ -79,22 +79,52 @@
     border: 1px solid var(--homura-glass-border) !important;
   }
 
-  /* Celestial Quartz: stormy grey + full pastel rainbow sweep + ultra-light fairy dust */
+  /* Abyssal Prism: dark obsidian, emerald, sapphire & purple crystal top bar */
   @keyframes homuraCrystalDustA {
     0%, 100% {
       opacity: 0.34;
     }
     50% {
-      opacity: 0.88;
+      opacity: 0.90;
     }
   }
 
   @keyframes homuraCrystalDustB {
     0%, 100% {
-      opacity: 0.82;
+      opacity: 0.84;
     }
     50% {
-      opacity: 0.26;
+      opacity: 0.28;
+    }
+  }
+
+  @keyframes homuraCosmosDriftA {
+    0% {
+      transform: translate3d(0, 0, 0);
+      opacity: 0.72;
+    }
+    50% {
+      transform: translate3d(-130px, 0, 0);
+      opacity: 0.95;
+    }
+    100% {
+      transform: translate3d(-260px, 0, 0);
+      opacity: 0.72;
+    }
+  }
+
+  @keyframes homuraCosmosDriftB {
+    0% {
+      transform: translate3d(0, 0, 0);
+      opacity: 0.48;
+    }
+    50% {
+      transform: translate3d(-160px, 0, 0);
+      opacity: 0.85;
+    }
+    100% {
+      transform: translate3d(-320px, 0, 0);
+      opacity: 0.48;
     }
   }
 
@@ -102,74 +132,144 @@
     position: relative !important;
     background-image:
       linear-gradient(
-        108deg,
-        rgba(94, 234, 212, 0.16) 0%,
-        rgba(186, 230, 253, 0.14) 24%,
-        rgba(221, 214, 254, 0.16) 50%,
-        rgba(251, 207, 232, 0.15) 76%,
-        rgba(254, 240, 138, 0.11) 100%
+        112deg,
+        rgba(16, 232, 165, 0.14) 0%,
+        rgba(56, 189, 248, 0.13) 38%,
+        rgba(168, 85, 247, 0.15) 74%,
+        rgba(6, 8, 14, 0.88) 100%
       ),
-      linear-gradient(180deg, rgba(30, 35, 48, 0.72), rgba(26, 30, 41, 0.84)),
+      linear-gradient(180deg, rgba(6, 10, 18, 0.72), rgba(6, 8, 14, 0.88)),
       var(--homura-chrome-image),
       var(--homura-menu-bg-compact) !important;
     background-size: cover !important;
     background-position: center !important;
-    border-bottom-color: rgba(226, 232, 240, 0.18) !important;
+    border-bottom-color: rgba(56, 189, 248, 0.22) !important;
   }
 
-  :root[homura-scene-style="crystal-prism"] :is(#TabsToolbar, #nav-bar, #PersonalToolbar) {
+  :root[homura-scene-style="starry-cosmos"] #navigator-toolbox {
+    position: relative !important;
+    background-color: #000000 !important;
+    background-image:
+      linear-gradient(180deg, rgba(0, 0, 0, 0.62), rgba(8, 6, 16, 0.84)),
+      var(--homura-chrome-image),
+      var(--homura-menu-bg-compact) !important;
+    background-size: cover !important;
+    background-position: center !important;
+    border-bottom-color: rgba(148, 0, 255, 0.24) !important;
+  }
+
+  :root[homura-scene-style="starry-cosmos"] #urlbar-background {
+    background-color: rgba(0, 0, 0, 0.74) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+  }
+
+  :root[homura-scene-style="starry-cosmos"] #urlbar[focused="true"] > #urlbar-background {
+    background-color: rgba(10, 10, 18, 0.94) !important;
+    border-color: rgba(168, 85, 247, 0.55) !important;
+  }
+
+  :root:is([homura-chrome-glitter="fairy-dust"], [homura-chrome-glitter="moving-stars"]) #navigator-toolbox {
+    position: relative !important;
+    clip-path: inset(0) !important;
+  }
+
+  :root:is([homura-chrome-glitter="fairy-dust"], [homura-chrome-glitter="moving-stars"]) :is(#TabsToolbar, #nav-bar, #PersonalToolbar) {
     position: relative !important;
     z-index: 1 !important;
   }
 
-  :root[homura-scene-style="crystal-prism"] #navigator-toolbox::before,
-  :root[homura-scene-style="crystal-prism"] #navigator-toolbox::after {
+  :root:is([homura-chrome-glitter="fairy-dust"], [homura-chrome-glitter="moving-stars"]) #navigator-toolbox::before,
+  :root:is([homura-chrome-glitter="fairy-dust"], [homura-chrome-glitter="moving-stars"]) #navigator-toolbox::after {
     content: "" !important;
     position: absolute !important;
-    inset: 0 !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
     pointer-events: none !important;
     z-index: 0 !important;
-    will-change: opacity;
   }
 
-  :root[homura-scene-style="crystal-prism"] #navigator-toolbox::before {
+  :root[homura-chrome-glitter="fairy-dust"] #navigator-toolbox::before {
+    right: 0 !important;
+    will-change: opacity;
     background-image:
-      radial-gradient(circle at 22px 16px, rgba(255, 255, 255, 0.88) 0 1px, transparent 1.45px),
-      radial-gradient(circle at 74px 44px, rgba(94, 234, 212, 0.78) 0 0.9px, transparent 1.4px),
-      radial-gradient(circle at 128px 22px, rgba(233, 213, 255, 0.82) 0 1.05px, transparent 1.55px),
-      radial-gradient(circle at 176px 66px, rgba(255, 255, 255, 0.82) 0 0.9px, transparent 1.4px),
-      radial-gradient(circle at 218px 30px, rgba(251, 207, 232, 0.8) 0 1px, transparent 1.45px),
-      radial-gradient(circle at 46px 76px, rgba(255, 255, 255, 0.7) 0 0.85px, transparent 1.35px),
-      radial-gradient(circle at 152px 82px, rgba(94, 234, 212, 0.72) 0 0.9px, transparent 1.4px);
+      radial-gradient(circle at 22px 16px, rgba(226, 232, 240, 0.88) 0 1px, transparent 1.45px),
+      radial-gradient(circle at 74px 44px, rgba(16, 232, 165, 0.82) 0 0.95px, transparent 1.45px),
+      radial-gradient(circle at 128px 22px, rgba(168, 85, 247, 0.84) 0 1.05px, transparent 1.55px),
+      radial-gradient(circle at 176px 66px, rgba(226, 232, 240, 0.82) 0 0.9px, transparent 1.4px),
+      radial-gradient(circle at 218px 30px, rgba(56, 189, 248, 0.82) 0 1px, transparent 1.45px),
+      radial-gradient(circle at 46px 76px, rgba(16, 232, 165, 0.72) 0 0.9px, transparent 1.4px),
+      radial-gradient(circle at 152px 82px, rgba(168, 85, 247, 0.74) 0 0.9px, transparent 1.4px);
     background-size: 248px 94px !important;
     background-repeat: repeat !important;
     animation: homuraCrystalDustA 5.8s ease-in-out infinite;
   }
 
-  :root[homura-scene-style="crystal-prism"] #navigator-toolbox::after {
+  :root[homura-chrome-glitter="fairy-dust"] #navigator-toolbox::after {
+    right: 0 !important;
+    will-change: opacity;
     background-image:
-      radial-gradient(circle at 42px 28px, rgba(254, 240, 138, 0.72) 0 0.85px, transparent 1.35px),
-      radial-gradient(circle at 98px 14px, rgba(255, 255, 255, 0.86) 0 1.1px, transparent 1.6px),
-      radial-gradient(circle at 146px 52px, rgba(186, 230, 253, 0.8) 0 0.95px, transparent 1.45px),
-      radial-gradient(circle at 208px 74px, rgba(233, 213, 255, 0.76) 0 0.95px, transparent 1.45px),
-      radial-gradient(circle at 264px 20px, rgba(255, 255, 255, 0.84) 0 1px, transparent 1.5px),
-      radial-gradient(circle at 292px 62px, rgba(251, 207, 232, 0.76) 0 0.9px, transparent 1.4px);
+      radial-gradient(circle at 42px 28px, rgba(56, 189, 248, 0.78) 0 0.9px, transparent 1.4px),
+      radial-gradient(circle at 98px 14px, rgba(248, 250, 252, 0.88) 0 1.1px, transparent 1.6px),
+      radial-gradient(circle at 146px 52px, rgba(16, 232, 165, 0.82) 0 0.95px, transparent 1.45px),
+      radial-gradient(circle at 208px 74px, rgba(168, 85, 247, 0.78) 0 0.95px, transparent 1.45px),
+      radial-gradient(circle at 264px 20px, rgba(226, 232, 240, 0.84) 0 1px, transparent 1.5px),
+      radial-gradient(circle at 292px 62px, rgba(56, 189, 248, 0.76) 0 0.9px, transparent 1.4px);
     background-size: 312px 104px !important;
     background-repeat: repeat !important;
     animation: homuraCrystalDustB 7.4s ease-in-out infinite;
   }
 
+  :root[homura-chrome-glitter="moving-stars"] #navigator-toolbox::before {
+    width: calc(100% + 260px) !important;
+    will-change: transform, opacity;
+    background-image:
+      radial-gradient(circle at 18px 18px, rgba(255, 255, 255, 0.92) 0 1.1px, transparent 1.6px),
+      radial-gradient(circle at 64px 56px, rgba(226, 232, 240, 0.78) 0 0.9px, transparent 1.4px),
+      radial-gradient(circle at 108px 26px, rgba(255, 255, 255, 0.88) 0 1.25px, transparent 1.75px),
+      radial-gradient(circle at 152px 72px, rgba(192, 132, 252, 0.72) 0 0.95px, transparent 1.45px),
+      radial-gradient(circle at 198px 14px, rgba(255, 255, 255, 0.85) 0 1px, transparent 1.5px),
+      radial-gradient(circle at 236px 48px, rgba(147, 197, 253, 0.72) 0 0.95px, transparent 1.45px);
+    background-size: 260px 96px !important;
+    background-repeat: repeat !important;
+    animation: homuraCosmosDriftA 26s linear infinite;
+  }
+
+  :root[homura-chrome-glitter="moving-stars"] #navigator-toolbox::after {
+    width: calc(100% + 320px) !important;
+    will-change: transform, opacity;
+    background-image:
+      radial-gradient(circle at 36px 40px, rgba(255, 255, 255, 0.72) 0 0.8px, transparent 1.3px),
+      radial-gradient(circle at 92px 12px, rgba(226, 232, 240, 0.82) 0 1px, transparent 1.5px),
+      radial-gradient(circle at 142px 66px, rgba(255, 255, 255, 0.76) 0 0.85px, transparent 1.35px),
+      radial-gradient(circle at 212px 32px, rgba(168, 85, 247, 0.68) 0 0.9px, transparent 1.4px),
+      radial-gradient(circle at 278px 78px, rgba(255, 255, 255, 0.80) 0 0.95px, transparent 1.45px);
+    background-size: 320px 104px !important;
+    background-repeat: repeat !important;
+    animation: homuraCosmosDriftB 19s linear infinite;
+  }
+
   :root[homura-scene-style="crystal-prism"] .tabbrowser-tab[selected="true"] .tab-background {
-    border-color: rgba(255, 255, 255, 0.22) !important;
+    border-color: rgba(56, 189, 248, 0.34) !important;
     box-shadow:
-      inset 0 2px 0 #4eead8,
-      inset 0 0 14px rgba(232, 184, 255, 0.14),
-      0 1px 6px rgba(15, 23, 42, 0.38) !important;
+      inset 0 2px 0 #10e8a5,
+      inset 0 0 14px rgba(168, 85, 247, 0.16),
+      0 1px 8px rgba(0, 0, 0, 0.65) !important;
+  }
+
+  :root[homura-scene-style="starry-cosmos"] .tabbrowser-tab[selected="true"] .tab-background {
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    box-shadow:
+      inset 0 2px 0 #a855f7,
+      0 1px 6px rgba(0, 0, 0, 0.82) !important;
+  }
+
+  :root[homura-reduce-motion="true"] :is(#navigator-toolbox::before, #navigator-toolbox::after) {
+    animation: none !important;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    :root[homura-scene-style="crystal-prism"] #navigator-toolbox::before,
-    :root[homura-scene-style="crystal-prism"] #navigator-toolbox::after {
+    :is(#navigator-toolbox::before, #navigator-toolbox::after) {
       animation: none !important;
     }
   }
@@ -1049,6 +1149,38 @@
     background: var(--homura-tint-subtle);
     border-color: var(--homura-accent-border);
     color: var(--homura-accent-text);
+  }
+
+  .homura-site-shield-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin: 4px 0 6px;
+  }
+
+  .homura-shield-stat-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 6px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: center;
+  }
+
+  .homura-shield-stat-cell strong {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--homura-accent-text);
+    line-height: 1.2;
+  }
+
+  .homura-shield-stat-cell span {
+    font-size: 10px;
+    color: var(--homura-text-muted);
+    margin-top: 2px;
   }
 
   .homura-drawer-list,
@@ -2123,6 +2255,7 @@
   #vertical-tabs {
     background: var(--homura-bg-surface) !important;
     color: var(--homura-text-primary) !important;
+    border-inline-end: 1px solid var(--homura-glass-border) !important;
   }
 
   #sidebar-main sidebar-pinned-tabs-promo,
@@ -2132,6 +2265,14 @@
 
   #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab {
     min-height: 34px !important;
+    border-radius: 8px !important;
+    margin-inline: 4px !important;
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+
+  #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[selected="true"] .tab-background {
+    border-inline-start: 2.5px solid var(--homura-flame-primary) !important;
+    background: var(--homura-tint-subtle) !important;
   }
 
   #tabbrowser-tabs[orient="vertical"] .homura-tab-ram-badge {
@@ -2221,6 +2362,7 @@
 
   /* Side-by-Side Split-Pane Tab View (within Gecko XUL tabpanels deck) */
   #tabbrowser-tabpanels[homura-splitting="true"] {
+    position: relative !important;
     background: #09080f !important;
   }
 
@@ -2229,12 +2371,12 @@
     pointer-events: none !important;
   }
 
-  #tabbrowser-tabpanels[homura-splitting="true"] > .browserSidebarContainer[homura-split-pane] {
+  #tabbrowser-tabpanels[homura-splitting="true"] > .browserSidebarContainer[homura-split-pane="left"] {
     display: flex !important;
     visibility: visible !important;
-    width: calc(50% - 3px) !important;
+    width: calc(var(--homura-split-pct, 50%) - 3px) !important;
     min-width: 0 !important;
-    max-width: calc(50% - 3px) !important;
+    max-width: calc(var(--homura-split-pct, 50%) - 3px) !important;
     height: 100% !important;
     justify-self: start !important;
     align-self: stretch !important;
@@ -2245,11 +2387,52 @@
   }
 
   #tabbrowser-tabpanels[homura-splitting="true"] > .browserSidebarContainer[homura-split-pane="right"] {
-    margin-inline-start: calc(50% + 3px) !important;
+    display: flex !important;
+    visibility: visible !important;
+    width: calc(100% - var(--homura-split-pct, 50%) - 3px) !important;
+    min-width: 0 !important;
+    max-width: calc(100% - var(--homura-split-pct, 50%) - 3px) !important;
+    height: 100% !important;
+    justify-self: start !important;
+    align-self: stretch !important;
+    margin-inline-start: calc(var(--homura-split-pct, 50%) + 3px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 6px !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
   }
 
   #tabbrowser-tabpanels[homura-splitting="true"] > .browserSidebarContainer[homura-split-active="true"] {
-    border-color: rgba(234, 88, 42, 0.85) !important;
+    border-color: var(--homura-flame-primary, rgba(234, 88, 42, 0.85)) !important;
+  }
+
+  #homura-split-resizer {
+    display: none;
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: calc(var(--homura-split-pct, 50%) - 3px);
+    width: 6px;
+    z-index: 60;
+    cursor: col-resize;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    transition: background-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  #homura-split-resizer:hover,
+  #tabbrowser-tabpanels[homura-split-dragging="true"] > #homura-split-resizer {
+    background: var(--homura-flame-primary, #ea582a);
+    box-shadow: 0 0 10px var(--homura-focus-ring);
+  }
+
+  #tabbrowser-tabpanels[homura-splitting="true"] > #homura-split-resizer:not([hidden]) {
+    display: block !important;
+  }
+
+  #tabbrowser-tabpanels[homura-split-dragging="true"] > .browserSidebarContainer {
+    pointer-events: none !important;
+    user-select: none !important;
   }
 
   /* Obsidian Find-in-Page Bar (Ctrl+F) */
@@ -2595,7 +2778,18 @@
     background: linear-gradient(135deg, #e11d48, #ea582a) !important;
   }
 
-  /* Post-Update What's New & Patch Notes Modal (Inherits Theme Forge Palette) */
+  .homura-security-countdown {
+    padding: 10px 13px;
+    border-radius: 10px;
+    background: rgba(225, 29, 72, 0.16);
+    border: 1px solid rgba(251, 113, 133, 0.42);
+    color: #ffe4e6;
+    font-size: 12.6px;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  /* Post-Update What's New Showcase (Welcome-Tour-grade Split Sheet synced to Active Theme) */
   .homura-whatsnew-overlay {
     position: fixed;
     inset: 0;
@@ -2603,29 +2797,246 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 24px;
-    background: rgba(7, 5, 12, 0.72);
+    padding: 20px;
+    background: radial-gradient(
+      circle at 50% 42%,
+      color-mix(in srgb, var(--homura-flame-primary) 20%, transparent),
+      rgba(6, 5, 11, 0.84)
+    );
+    backdrop-filter: blur(12px);
   }
 
-  .homura-whatsnew-card {
-    width: min(560px, 100%);
-    max-height: calc(100vh - 64px);
-    padding: 20px 22px;
-    border-radius: 18px;
+  .homura-whatsnew-card.homura-whatsnew-sheet {
+    width: min(900px, 100%);
+    min-height: 500px;
+    max-height: calc(100vh - 40px);
+    padding: 0;
+    border-radius: 22px;
+    overflow: hidden;
     background-color: var(--homura-bg-surface, #17151c);
-    background-image: var(--homura-chrome-image), var(--homura-menu-bg-compact);
-    background-size: cover;
-    background-position: center;
     border: 1px solid color-mix(in srgb, var(--homura-flame-primary) 54%, var(--homura-glass-border));
     box-shadow:
-      0 26px 64px rgba(0, 0, 0, 0.78),
-      0 0 32px color-mix(in srgb, var(--homura-flame-primary) 22%, transparent),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      0 32px 84px rgba(0, 0, 0, 0.82),
+      0 0 42px color-mix(in srgb, var(--homura-flame-primary) 24%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.10);
     color: var(--homura-text-primary);
     font-family: var(--homura-font-ui);
+    display: grid;
+    grid-template-columns: 0.96fr 1.04fr;
+  }
+
+  .homura-whatsnew-stage {
+    position: relative;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 26px 26px 24px;
+    background-color: var(--homura-bg-void, #0f0e13);
+    background-image:
+      linear-gradient(
+        155deg,
+        color-mix(in srgb, var(--homura-bg-void) 54%, transparent),
+        color-mix(in srgb, var(--homura-bg-surface) 78%, transparent)
+      ),
+      var(--homura-chrome-image),
+      var(--homura-menu-bg-full);
+    background-size: cover;
+    background-position: center;
+    border-right: 1px solid var(--homura-glass-border);
+  }
+
+  .homura-whatsnew-glow-a,
+  .homura-whatsnew-glow-b {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .homura-whatsnew-glow-a {
+    width: 320px;
+    height: 320px;
+    left: -110px;
+    top: -110px;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--homura-flame-primary) 34%, transparent),
+      transparent 100%
+    );
+  }
+
+  .homura-whatsnew-glow-b {
+    width: 300px;
+    height: 300px;
+    right: -110px;
+    bottom: -120px;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--homura-flame-secondary) 32%, transparent),
+      transparent 100%
+    );
+  }
+
+  .homura-whatsnew-confetti-pill {
+    position: absolute;
+    top: 56px;
+    right: 26px;
+    width: 18px;
+    height: 54px;
+    border-radius: 999px;
+    background: linear-gradient(160deg, var(--homura-flame-primary), var(--homura-flame-secondary));
+    opacity: 0.72;
+    transform: rotate(-28deg);
+    pointer-events: none;
+  }
+
+  .homura-whatsnew-confetti-dot {
+    position: absolute;
+    left: 28px;
+    bottom: 68px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--homura-flame-crimson, #c23b4e);
+    opacity: 0.75;
+    pointer-events: none;
+  }
+
+  .homura-whatsnew-stage-top {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .homura-whatsnew-theme-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--homura-bg-elevated) 78%, transparent);
+    border: 1px solid color-mix(in srgb, var(--homura-flame-primary) 42%, var(--homura-glass-border));
+    color: var(--homura-text-primary);
+  }
+
+  .homura-whatsnew-stage-counter {
+    font-family: var(--homura-font-mono);
+    font-size: 11px;
+    color: var(--homura-text-muted);
+  }
+
+  .homura-whatsnew-stage-hero {
+    position: relative;
+    z-index: 2;
+    padding: 20px 18px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--homura-bg-surface) 80%, transparent);
+    border: 1px solid color-mix(in srgb, var(--homura-flame-primary) 35%, var(--homura-glass-border));
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .homura-whatsnew-stage-emblem {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--homura-flame-primary) 32%, transparent),
+      color-mix(in srgb, var(--homura-flame-secondary) 24%, transparent)
+    );
+    border: 1px solid color-mix(in srgb, var(--homura-flame-primary) 52%, transparent);
+    box-shadow: 0 0 22px color-mix(in srgb, var(--homura-flame-primary) 26%, transparent);
+  }
+
+  .homura-whatsnew-stage-emblem svg {
+    width: 24px;
+    height: 24px;
+    stroke: var(--homura-flame-primary);
+    fill: none;
+    stroke-width: 2;
+  }
+
+  .homura-whatsnew-stage-emblem.is-security {
+    background: rgba(225, 29, 72, 0.22);
+    border-color: rgba(244, 63, 94, 0.48);
+  }
+
+  .homura-whatsnew-stage-emblem.is-security svg {
+    stroke: #fb7185;
+  }
+
+  .homura-whatsnew-stage-tag {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--homura-flame-primary) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--homura-flame-primary) 42%, transparent);
+    color: var(--homura-flame-secondary);
+  }
+
+  .homura-whatsnew-stage-hero h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 750;
+    line-height: 1.3;
+    color: var(--homura-text-primary);
+  }
+
+  .homura-whatsnew-stage-hero p {
+    margin: 0;
+    font-size: 12.6px;
+    line-height: 1.5;
+    color: var(--homura-text-muted);
+  }
+
+  .homura-whatsnew-dots {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .homura-whatsnew-dot {
+    appearance: none !important;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+    cursor: pointer;
+    transition: width 160ms ease, background-color 160ms ease;
+  }
+
+  .homura-whatsnew-dot.is-active {
+    width: 24px;
+    background: var(--homura-flame-primary);
+  }
+
+  .homura-whatsnew-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px 22px;
+    background-color: var(--homura-bg-surface, #17151c);
+    background-image: var(--homura-menu-bg-compact);
+    background-size: cover;
+    background-position: center;
+    min-height: 0;
   }
 
   .homura-whatsnew-head {
@@ -2741,10 +3152,14 @@
     gap: 8px;
     overflow-y: auto;
     padding-right: 4px;
-    max-height: 330px;
+    flex: 1;
+    min-height: 180px;
+    max-height: 320px;
   }
 
   .homura-whatsnew-item {
+    appearance: none !important;
+    text-align: left;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -2752,6 +3167,24 @@
     border-radius: 11px;
     background: color-mix(in srgb, var(--homura-bg-elevated, #211e2b) 78%, transparent);
     border: 1px solid var(--homura-glass-border);
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+  }
+
+  .homura-whatsnew-item:hover {
+    border-color: color-mix(in srgb, var(--homura-flame-primary) 46%, var(--homura-glass-border));
+  }
+
+  .homura-whatsnew-item.is-active {
+    background: color-mix(in srgb, var(--homura-flame-primary) 14%, var(--homura-bg-elevated, #211e2b));
+    border-color: var(--homura-flame-primary);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--homura-flame-primary) 18%, transparent);
+  }
+
+  .homura-whatsnew-done-btn {
+    background: var(--homura-primary-btn-bg, var(--homura-flame-primary)) !important;
+    color: var(--homura-primary-btn-fg, #ffffff) !important;
   }
 
   .homura-whatsnew-item-head {
@@ -3582,6 +4015,39 @@
     color: var(--homura-text-primary, #f3f1f6) !important;
     font-size: 12px !important;
     cursor: pointer !important;
+  }
+
+  /* Ease of Access: Chrome UI Scale, High-Contrast Focus & Reduce Motion */
+  :root[homura-ui-scale="90"] {
+    font-size: 92% !important;
+    --tab-min-height: 30px;
+    --urlbar-min-height: 30px;
+  }
+
+  :root[homura-ui-scale="110"] {
+    font-size: 108% !important;
+    --tab-min-height: 36px;
+    --urlbar-min-height: 35px;
+  }
+
+  :root[homura-ui-scale="125"] {
+    font-size: 116% !important;
+    --tab-min-height: 40px;
+    --urlbar-min-height: 38px;
+  }
+
+  :root[homura-high-contrast-focus="true"] :is(button, input, select, toolbarbutton, .tabbrowser-tab, #urlbar, a):focus-visible {
+    outline: 2.5px solid var(--homura-flame-secondary, #38bdf8) !important;
+    outline-offset: 2px !important;
+    box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.35) !important;
+  }
+
+  :root[homura-reduce-motion="true"] *,
+  :root[homura-reduce-motion="true"] *::before,
+  :root[homura-reduce-motion="true"] *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
   }
 }
 

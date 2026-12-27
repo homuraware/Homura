@@ -508,17 +508,17 @@ export const HomuraUpdater = {
     }
   },
 
-  async downloadAndApply({ releaseInfo = null, packageKind = "auto", dryRun = false } = {}) {
+  async downloadAndApply({ releaseInfo = null, packageKind = "auto", dryRun = false, deferRestart = false } = {}) {
     if (this._activeUpdatePromise) {
       return this._activeUpdatePromise;
     }
-    this._activeUpdatePromise = this._runDownloadAndApply({ releaseInfo, packageKind, dryRun }).finally(() => {
+    this._activeUpdatePromise = this._runDownloadAndApply({ releaseInfo, packageKind, dryRun, deferRestart }).finally(() => {
       this._activeUpdatePromise = null;
     });
     return this._activeUpdatePromise;
   },
 
-  async _runDownloadAndApply({ releaseInfo = null, packageKind = "auto", dryRun = false }) {
+  async _runDownloadAndApply({ releaseInfo = null, packageKind = "auto", dryRun = false, deferRestart = false }) {
     if (Services.appinfo.OS !== "WINNT" && !dryRun) {
       return { ok: false, error: "Automatic self-replacement is currently supported on Windows builds." };
     }
@@ -733,30 +733,49 @@ export const HomuraUpdater = {
         };
       }
 
-      const systemRoot = Services.env.get("SystemRoot") || "C:\\Windows";
-      const psExePath = PathUtils.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-      const psFile = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-      psFile.initWithPath(psExePath);
-      const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
-      proc.init(psFile);
-      proc.run(
-        false,
-        [
-          "-NoProfile",
-          "-NonInteractive",
-          "-ExecutionPolicy",
-          "Bypass",
-          "-WindowStyle",
-          "Hidden",
-          "-File",
-          ps1Path,
-          "-JobFile",
-          jobPath,
-        ],
-        10
-      );
+      const launchApplyAndQuit = () => {
+        const systemRoot = Services.env.get("SystemRoot") || "C:\\Windows";
+        const psExePath = PathUtils.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+        const psFile = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+        psFile.initWithPath(psExePath);
+        const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+        proc.init(psFile);
+        proc.run(
+          false,
+          [
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-WindowStyle",
+            "Hidden",
+            "-File",
+            ps1Path,
+            "-JobFile",
+            jobPath,
+          ],
+          10
+        );
 
-      Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
+        Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
+      };
+
+      if (deferRestart) {
+        return {
+          ok: true,
+          deferred: true,
+          kind: pkg.kind,
+          version: info.latestVersion,
+          sha256: actualSha,
+          extractedCount: validatedEntries.length,
+          stagedDir: stageDir,
+          jobFile: jobPath,
+          scriptFile: ps1Path,
+          applyNow: launchApplyAndQuit,
+        };
+      }
+
+      launchApplyAndQuit();
       return { ok: true, kind: pkg.kind, version: info.latestVersion, sha256: actualSha };
     } catch (err) {
       const msg = String(err?.message || err);

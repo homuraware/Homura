@@ -790,6 +790,26 @@ function ensureSiteControlsDrawer(win, thermal, antiAiBtn, darkBtn) {
   const list = doc.createElementNS(HTML_NS, "div");
   list.className = "homura-site-actions";
 
+  const statsBox = doc.createElementNS(HTML_NS, "div");
+  statsBox.id = "homura-site-shield-stats";
+  statsBox.className = "homura-site-shield-stats";
+  const mkStat = (id, labelTxt) => {
+    const cell = doc.createElementNS(HTML_NS, "div");
+    cell.className = "homura-shield-stat-cell";
+    const val = doc.createElementNS(HTML_NS, "strong");
+    val.id = id;
+    val.textContent = "0";
+    const lbl = doc.createElementNS(HTML_NS, "span");
+    lbl.textContent = labelTxt;
+    cell.append(val, lbl);
+    return { cell, val };
+  };
+  const aiStat = mkStat("homura-shield-stat-ai", "AI Stripped");
+  const paramStat = mkStat("homura-shield-stat-params", "Trackers");
+  const protoStat = mkStat("homura-shield-stat-proto", "Protection");
+  protoStat.val.textContent = "HTTPS";
+  statsBox.append(aiStat.cell, paramStat.cell, protoStat.cell);
+
   const makeRow = (id, title, onClick) => {
     const b = doc.createElementNS(HTML_NS, "button");
     b.id = id;
@@ -879,6 +899,11 @@ function ensureSiteControlsDrawer(win, thermal, antiAiBtn, darkBtn) {
     badge.textContent = `${next}%`;
   });
 
+  const pageInfoRow = makeRow("homura-site-pageinfo", "Site Certificates & Media Info", () => {
+    drawer.hidden = true;
+    win.BrowserCommands?.pageInfo?.();
+  });
+
   const nukeRow = makeRow("homura-site-nuke", "Clear Cookies & Data for Site", async (_b, badge) => {
     const { host } = getActiveHttpHost(win);
     if (!host) return;
@@ -899,8 +924,20 @@ function ensureSiteControlsDrawer(win, thermal, antiAiBtn, darkBtn) {
   };
 
   const refreshSiteDrawer = () => {
-    const { host } = getActiveHttpHost(win);
+    const browser = win.gBrowser?.selectedBrowser;
+    const { host, spec } = getActiveHttpHost(win);
     hostTitle.textContent = host || "Homura Page";
+    const aiCount = Number(browser?.getAttribute?.("homura-ai-blocked") || 0);
+    const paramCount = Number(browser?.getAttribute?.("homura-params-stripped") || 0);
+    aiStat.val.textContent = String(aiCount);
+    paramStat.val.textContent = String(paramCount);
+    const httpsOnly = Services.prefs.getBoolPref("dom.security.https_only_mode", true);
+    const tcp = Services.prefs.getIntPref("network.cookie.cookieBehavior", 5) === 5;
+    protoStat.val.textContent = !host
+      ? "Local"
+      : `${/^https:/i.test(spec || "") ? "HTTPS" : httpsOnly ? "HTTP*" : "HTTP"}${tcp ? " · dFPI" : ""}`;
+    pageInfoRow.badge.textContent = host ? "Inspect" : "Page Info";
+    pageInfoRow.badge.dataset.tone = "muted";
     const aiBypassed = host ? getPrefJsonList("homura.antiAi.bypassHosts").map((h) => h.toLowerCase()).includes(host) : false;
     const dmBypassed = host ? getPrefJsonList("homura.darkMode.bypassHosts").map((h) => h.toLowerCase()).includes(host) : false;
     const dmMode = Services.prefs.getStringPref("homura.darkMode.mode", "smart");
@@ -933,7 +970,7 @@ function ensureSiteControlsDrawer(win, thermal, antiAiBtn, darkBtn) {
   };
 
   drawer._refresh = refreshSiteDrawer;
-  drawer.append(head, list);
+  drawer.append(head, statsBox, list);
   doc.documentElement.appendChild(drawer);
   return drawer;
 }
@@ -1288,6 +1325,7 @@ function ensureCommandPalette(win, thermal, antiAiBtn, darkBtn) {
     }
     list.push(
       { kind: "Action", title: "Extinguish Idle Tabs (Free RAM)", sub: "Sleep inactive tabs now", run: () => thermal.extinguishMemory() },
+      { kind: "Action", title: "Toggle Vertical Tabs Sidebar (Alt+V)", sub: "Switch between top tabs and compact left sidebar", run: () => toggleVerticalTabs(win) },
       { kind: "Action", title: "Split View Side-by-Side (Ctrl+Alt+S)", sub: "Compare two tabs in one window", run: () => toggleSplitView(win) },
       { kind: "Action", title: "Toggle Distraction-Free Reader (Ctrl+Alt+R)", sub: "Strip sidebars and scripts cleanly", run: () => toggleReaderMode(win) },
       { kind: "Action", title: "Capture Page Screenshot PNG (Ctrl+Shift+S)", sub: "Save to Downloads & copy to clipboard", run: () => capturePageScreenshot(win) },
@@ -1642,6 +1680,9 @@ function mountToolbarControls(win, thermal) {
     } else if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && key === "s" && !ev.altKey) {
       ev.preventDefault();
       capturePageScreenshot(win);
+    } else if (ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && key === "v") {
+      ev.preventDefault();
+      toggleVerticalTabs(win);
     }
   });
 
@@ -2395,6 +2436,29 @@ function syncHistoryAttribute(win) {
   doc.setAttribute("homura-history", enabled ? "enabled" : "disabled");
 }
 
+function toggleVerticalTabs(win) {
+  const next = !Services.prefs.getBoolPref("homura.ui.verticalTabs", false);
+  Services.prefs.setBoolPref("homura.ui.verticalTabs", next);
+  Services.prefs.setBoolPref("sidebar.verticalTabs", next);
+  syncToolbarButtonVisibility(win);
+  return next;
+}
+
+function syncAccessibilityPrefs(win, applyTheme = true) {
+  const root = win?.document?.documentElement;
+  if (!root) return;
+  const rawScale = Services.prefs.getIntPref("homura.ui.scalePct", 100);
+  const scale = [90, 100, 110, 125].includes(rawScale) ? rawScale : 100;
+  root.setAttribute("homura-ui-scale", String(scale));
+  const hc = Services.prefs.getBoolPref("homura.ui.highContrastFocus", false);
+  root.setAttribute("homura-high-contrast-focus", hc ? "true" : "false");
+  const rm = Services.prefs.getBoolPref("homura.ui.reduceMotion", false);
+  root.setAttribute("homura-reduce-motion", rm ? "true" : "false");
+  if (applyTheme) {
+    ThemeForge.applyToWindow(win);
+  }
+}
+
 function rewritePrivateCopy(text) {
   const s = String(text || "");
   if (!s) return s;
@@ -2557,6 +2621,7 @@ export const HomuraBootstrap = {
     Services.prefs.setBoolPref("sidebar.verticalTabs.dragToPinPromo.dismissed", true);
     ThemeForge.applyToWindow(win);
     ThemeForge.evaluateSchedule();
+    syncAccessibilityPrefs(win, false);
     syncHistoryAttribute(win);
     installInitialNewTabBlanking(win);
     BurnerTabs.init(win);
@@ -2601,6 +2666,11 @@ export const HomuraBootstrap = {
           Services.prefs.setBoolPref("sidebar.verticalTabs", vert);
         } else if (data === "homura.ui.toolbarButtons") {
           syncToolbarButtonVisibility(win);
+        } else if (data === "homura.ui.scalePct" || data === "homura.ui.highContrastFocus" || data === "homura.ui.reduceMotion") {
+          syncAccessibilityPrefs(win, true);
+          if (data === "homura.ui.reduceMotion") {
+            Services.obs.notifyObservers(null, "homura-theme-updated", JSON.stringify(ThemeForge.getActiveTheme()));
+          }
         } else if (data === "homura.ui.atmosphericMenus") {
           ThemeForge.applyToWindow(win);
           Services.obs.notifyObservers(null, "homura-theme-updated", JSON.stringify(ThemeForge.getActiveTheme()));

@@ -167,12 +167,15 @@ function updateActiveWindowUi(win) {
   const shieldEl = state.sbShield;
   if (shieldEl) {
     const aiEnabled = Services.prefs.getBoolPref("homura.antiAi.enabled", true);
-    const blocked = Number(selectedBrowser?.getAttribute?.("homura-ai-blocked") || 0);
+    const aiBlocked = Number(selectedBrowser?.getAttribute?.("homura-ai-blocked") || 0);
+    const paramsStripped = Number(selectedBrowser?.getAttribute?.("homura-params-stripped") || 0);
+    const total = aiBlocked + paramsStripped;
     shieldEl.textContent = !aiEnabled
       ? "Shield Off"
-      : blocked > 0
-        ? `Shield ${blocked}`
+      : total > 0
+        ? `Shield ${total}`
         : "Shield On";
+    shieldEl.title = `Anti-AI: ${aiBlocked} · Trackers stripped: ${paramsStripped} (click to open Site Shield Inspector)`;
     shieldEl.setAttribute("data-active", aiEnabled ? "true" : "false");
   }
 }
@@ -318,8 +321,13 @@ export function initStatusAndProgress(win) {
     assetsChip.textContent = "0 JS · 0 IMG";
     const rateChip = mkChip("homura-sb-rate", "Real-time network transfer speed");
     rateChip.textContent = "0 B/s";
-    const shieldChip = mkChip("homura-sb-shield", "Anti-AI Shield status");
+    const shieldChip = mkChip("homura-sb-shield", "Site Shield Inspector (click for per-tab breakdown)");
     shieldChip.textContent = "Shield On";
+    shieldChip.style.cursor = "pointer";
+    shieldChip.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      doc.getElementById("homura-anti-ai-btn")?.click();
+    });
     const ramChip = mkChip("homura-sb-ram", "Total Homura RAM (click to open Performance Settings)");
     ramChip.textContent = "RAM —";
     ramChip.style.cursor = "pointer";

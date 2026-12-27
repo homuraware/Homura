@@ -75,10 +75,19 @@ function Invoke-MozillaBuild([string]$bashCmd) {
     if (-not $env:MOZBUILD_STATE_PATH) { $env:MOZBUILD_STATE_PATH = "F:\.mozbuild" }
     if (-not $env:RUSTUP_HOME) { $env:RUSTUP_HOME = "F:\rust\.rustup" }
     if (-not $env:CARGO_HOME) { $env:CARGO_HOME = "F:\rust\.cargo" }
-    if (-not $env:MOZ_WINDOWS_RS_DIR) { $env:MOZ_WINDOWS_RS_DIR = "F:\.mozbuild\windows-rs" }
     $env:MACH_HIDE_DEV_DRIVE_SUGGESTION = "1"
+    if (-not $env:VC_PATH) {
+        $msvcRoot = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\*\VC\Tools\MSVC\*" -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+        if ($msvcRoot) { $env:VC_PATH = $msvcRoot.FullName }
+    }
+    if (-not $env:WINDOWSSDKDIR -and (Test-Path "C:\Program Files (x86)\Windows Kits\10\Include")) {
+        $env:WINDOWSSDKDIR = "C:\Program Files (x86)\Windows Kits\10"
+    }
     $env:PATH = "F:\rust\.cargo\bin;F:\tools\llvm\bin;F:\tools\nasm;F:\tools\make\bin;$env:PATH"
     & "$env:MOZILLABUILD\start-shell.bat" -c $bashCmd
+    if ($LASTEXITCODE -ne 0) {
+        throw "MozillaBuild command failed with exit code ${LASTEXITCODE}: $bashCmd"
+    }
 }
 
 function Write-Sha256File([string]$filePath) {
@@ -95,7 +104,7 @@ function Get-IniVersion([string]$appDir) {
             if ($line -match '^Version=(.+)$') { return $Matches[1].Trim() }
         }
     }
-    return "140.17.1"
+    return "153.9.0"
 }
 
 Write-Host "==> Preparing Homura release v$Version (mode=$Mode, security=$($SecurityPatch.IsPresent))" -ForegroundColor Cyan
@@ -119,9 +128,9 @@ if (-not $SkipBuild) {
     if ($LASTEXITCODE -gt 7) { throw "robocopy mirror failed ($LASTEXITCODE)" }
 
     if ($Mode -eq "full" -and $CompileFull) {
-        Invoke-MozillaBuild "cd '$geckoUnix' && ./mach build && ./mach package"
+        Invoke-MozillaBuild "cd '$geckoUnix' && ./mach build && F:/tools/make/bin/make.exe -C obj-homura-win64/browser/installer make-package-internal"
     } else {
-        Invoke-MozillaBuild "cd '$geckoUnix' && ./mach build faster && ./mach package"
+        Invoke-MozillaBuild "cd '$geckoUnix' && ./mach build faster && F:/tools/make/bin/make.exe -C obj-homura-win64/browser/installer make-package-internal"
     }
     $objDistZip = Get-ChildItem (Join-Path $GeckoDir "obj-homura-win64\dist\homura-*.win64.zip") -ErrorAction SilentlyContinue | Select-Object -First 1
 }

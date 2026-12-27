@@ -6,6 +6,7 @@
  */
 
 import { HomuraUpdater } from "resource://homura/HomuraUpdater.sys.mjs";
+import { ThemeForge } from "resource://homura/ThemeForge.sys.mjs";
 import {
   formatBytesCompact,
   HOMURA_VERSION,
@@ -14,6 +15,7 @@ import {
 
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 const SVG_NS = "http://www.w3.org/2000/svg";
+let ACTIVE_SECURITY_UPDATE_PROMISE = null;
 
 function createSvgIcon(doc, paths) {
   const svg = doc.createElementNS(SVG_NS, "svg");
@@ -79,9 +81,12 @@ function ensureSecurityStrip(win, releaseInfo) {
   return strip;
 }
 
-export function showMandatorySecurityModal(win, releaseInfo) {
+export function showMandatorySecurityModal(win, releaseInfo, opts = {}) {
   const doc = win?.document;
   if (!doc || !releaseInfo?.updateAvailable) return null;
+
+  const autoEnforce = opts.autoEnforce !== false;
+  const countdownSecTotal = Math.max(1, Number(opts.countdownSeconds ?? 4));
 
   doc.getElementById("homura-security-update-modal")?.remove();
   doc.getElementById("homura-feature-update-banner")?.remove();
@@ -109,35 +114,42 @@ export function showMandatorySecurityModal(win, releaseInfo) {
   const titleBox = doc.createElementNS(HTML_NS, "div");
   titleBox.className = "homura-conflict-titlebox";
   const heading = doc.createElementNS(HTML_NS, "h3");
-  heading.textContent = "Mandatory Security Patch Required";
+  heading.textContent = "Critical Security Update Required";
   const pill = doc.createElementNS(HTML_NS, "span");
   pill.className = "homura-conflict-name-pill homura-security-pill";
   pill.textContent = `${releaseInfo.currentVersion} -> ${formatPackageBadge(releaseInfo)}`;
   titleBox.append(heading, pill);
   header.append(iconWrap, titleBox);
 
+  const noticeBox = doc.createElementNS(HTML_NS, "div");
+  noticeBox.className = "homura-security-countdown";
+  noticeBox.textContent =
+    "For your security, Homura needs to apply a critical security update and automatically close to restart.";
+
   const msg = doc.createElementNS(HTML_NS, "p");
   msg.className = "homura-conflict-msg";
   msg.textContent =
     releaseInfo.securityAdvisory ||
     releaseInfo.releaseNotes ||
-    "A critical security patch was published to GitHub for Homura. Security updates are mandatory to keep your browser protected.";
+    "A critical upstream or Homura security patch was released. Your bookmarks, passwords, extensions, and Theme Forge palette remain preserved.";
 
   const tip = doc.createElementNS(HTML_NS, "div");
   tip.className = "homura-conflict-tip";
   tip.textContent =
-    "Packages are SHA-256 verified before extraction. Your bookmarks, passwords, extensions, and Theme Forge settings stay untouched.";
+    "Packages are SHA-256 verified before extraction. Homura will relaunch automatically right after replacing binary files.";
 
   const progWrap = doc.createElementNS(HTML_NS, "div");
   progWrap.className = "homura-updater-progress-wrap";
-  progWrap.hidden = true;
+  progWrap.hidden = !autoEnforce;
   const progTrack = doc.createElementNS(HTML_NS, "div");
   progTrack.className = "homura-updater-progress-track";
   const progBar = doc.createElementNS(HTML_NS, "div");
   progBar.className = "homura-updater-progress-fill";
+  progBar.style.width = autoEnforce ? "8%" : "0%";
   progTrack.appendChild(progBar);
   const progMsg = doc.createElementNS(HTML_NS, "div");
   progMsg.className = "homura-updater-progress-msg";
+  progMsg.textContent = autoEnforce ? "Preparing verified security download..." : "";
   progWrap.append(progTrack, progMsg);
 
   const actions = doc.createElementNS(HTML_NS, "div");
@@ -147,11 +159,24 @@ export function showMandatorySecurityModal(win, releaseInfo) {
   minimizeBtn.type = "button";
   minimizeBtn.className = "homura-conflict-sec-btn";
   minimizeBtn.textContent = "Minimize to Top Bar";
+  minimizeBtn.disabled = autoEnforce;
 
   const applyBtn = doc.createElementNS(HTML_NS, "button");
   applyBtn.type = "button";
+  applyBtn.id = "homura-security-apply-now-btn";
   applyBtn.className = "homura-conflict-pri-btn homura-security-apply-btn";
-  applyBtn.textContent = "Download & Apply Security Update";
+  applyBtn.textContent = autoEnforce ? "Applying Security Update..." : "Download & Apply Security Update";
+  applyBtn.disabled = autoEnforce;
+
+  let countdownTimer = null;
+  let pendingApplyNow = null;
+
+  const clearTimers = () => {
+    if (countdownTimer !== null) {
+      win.clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+  };
 
   const onProgress = (_subj, _topic, data) => {
     try {
@@ -160,7 +185,10 @@ export function showMandatorySecurityModal(win, releaseInfo) {
       progBar.style.width = `${Math.max(4, Math.min(100, Number(p.pct || 0)))}%`;
       progMsg.textContent = p.message || "";
       if (p.phase === "error") {
+        clearTimers();
         progMsg.classList.add("is-error");
+        noticeBox.textContent =
+          "Automatic security download could not finish. Retry now or minimize while offline.";
         applyBtn.disabled = false;
         applyBtn.textContent = "Retry Security Update";
         minimizeBtn.disabled = false;
@@ -174,6 +202,7 @@ export function showMandatorySecurityModal(win, releaseInfo) {
   Services.obs.addObserver(onProgress, "homura-update-progress");
 
   const cleanup = () => {
+    clearTimers();
     try {
       Services.obs.removeObserver(onProgress, "homura-update-progress");
     } catch {
@@ -182,33 +211,88 @@ export function showMandatorySecurityModal(win, releaseInfo) {
   };
   win.addEventListener("unload", cleanup, { once: true });
 
+  const startAutoCloseCountdown = (applyFn) => {
+    clearTimers();
+    pendingApplyNow = applyFn;
+    let remaining = countdownSecTotal;
+    const renderTick = () => {
+      noticeBox.textContent = `For your security, Homura needs to apply this critical security update — closing automatically in ${remaining}s...`;
+      applyBtn.disabled = false;
+      applyBtn.textContent = `Restart & Update Now (${remaining}s)`;
+    };
+    progWrap.hidden = false;
+    progBar.style.width = "100%";
+    progMsg.textContent = "Verified and staged cleanly. Closing browser safely...";
+    renderTick();
+    countdownTimer = win.setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearTimers();
+        cleanup();
+        pendingApplyNow?.();
+        return;
+      }
+      renderTick();
+    }, 1000);
+  };
+
+  const beginSecurityInstall = async () => {
+    if (pendingApplyNow) {
+      cleanup();
+      pendingApplyNow();
+      return;
+    }
+    applyBtn.disabled = true;
+    minimizeBtn.disabled = true;
+    applyBtn.textContent = "Downloading & Verifying...";
+    progWrap.hidden = false;
+    progBar.style.width = "8%";
+    progMsg.classList.remove("is-error");
+    progMsg.textContent = "Starting SHA-256 verified security update...";
+    noticeBox.textContent =
+      "For your security, Homura is installing a critical security update and will restart automatically once verified.";
+
+    if (!ACTIVE_SECURITY_UPDATE_PROMISE) {
+      ACTIVE_SECURITY_UPDATE_PROMISE = HomuraUpdater.downloadAndApply({
+        releaseInfo,
+        deferRestart: true,
+      }).finally(() => {
+        ACTIVE_SECURITY_UPDATE_PROMISE = null;
+      });
+    }
+    const res = await ACTIVE_SECURITY_UPDATE_PROMISE;
+    if (res?.ok && typeof res.applyNow === "function") {
+      startAutoCloseCountdown(res.applyNow);
+      return;
+    }
+    clearTimers();
+    progMsg.textContent = res?.error || "Security update failed.";
+    progMsg.classList.add("is-error");
+    noticeBox.textContent =
+      "For your security, please retry the mandatory update once connected.";
+    applyBtn.disabled = false;
+    applyBtn.textContent = "Retry Security Update";
+    minimizeBtn.disabled = false;
+  };
+
   minimizeBtn.addEventListener("click", () => {
     cleanup();
     overlay.remove();
     ensureSecurityStrip(win, releaseInfo);
   });
 
-  applyBtn.addEventListener("click", async () => {
-    applyBtn.disabled = true;
-    minimizeBtn.disabled = true;
-    applyBtn.textContent = "Installing Update...";
-    progWrap.hidden = false;
-    progBar.style.width = "6%";
-    progMsg.textContent = "Starting verified download...";
-    const res = await HomuraUpdater.downloadAndApply({ releaseInfo });
-    if (!res?.ok && res?.error) {
-      progMsg.textContent = res.error;
-      progMsg.classList.add("is-error");
-      applyBtn.disabled = false;
-      applyBtn.textContent = "Retry Security Update";
-      minimizeBtn.disabled = false;
-    }
+  applyBtn.addEventListener("click", () => {
+    beginSecurityInstall();
   });
 
   actions.append(minimizeBtn, applyBtn);
-  card.append(header, msg, tip, progWrap, actions);
+  card.append(header, noticeBox, msg, tip, progWrap, actions);
   overlay.appendChild(card);
   doc.documentElement.appendChild(overlay);
+
+  if (autoEnforce) {
+    beginSecurityInstall();
+  }
   return overlay;
 }
 
@@ -325,12 +409,43 @@ export function showFeatureUpdateBanner(win, releaseInfo) {
   return card;
 }
 
+function iconPathsForHighlightTag(tag) {
+  const t = String(tag || "").toUpperCase();
+  if (t.includes("SEC") || t.includes("PRIV")) {
+    return ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "M9 12l2 2 4-4"];
+  }
+  if (t.includes("THEME") || t.includes("CHROME") || t.includes("FX") || t.includes("RELEASE")) {
+    return ["M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6 7 18.2l1.9-5.8L4 8.8h6.1z"];
+  }
+  if (t.includes("PERF") || t.includes("THERM") || t.includes("PROGR")) {
+    return ["M12 14l4-4", "M3.34 19a10 10 0 1 1 17.32 0"];
+  }
+  if (t.includes("IMPORT") || t.includes("BACKUP") || t.includes("SYNC")) {
+    return ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"];
+  }
+  return [
+    "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z",
+  ];
+}
+
 export function showWhatsNewModal(win, notice) {
   const doc = win?.document;
   if (!doc || !notice?.version) return null;
 
   doc.getElementById("homura-whats-new-modal")?.remove();
   doc.getElementById("homura-post-update-toast")?.remove();
+
+  let activeThemeName = "Dark Flames at Night";
+  try {
+    activeThemeName = ThemeForge.getActiveTheme()?.name || activeThemeName;
+  } catch {
+    // fallback safely
+  }
+
+  const items = parseReleaseNotesItems(notice.releaseNotes, notice.version, {
+    security: Boolean(notice.security),
+  });
+  let selectedIdx = 0;
 
   const overlay = doc.createElementNS(HTML_NS, "div");
   overlay.id = "homura-whats-new-modal";
@@ -339,9 +454,55 @@ export function showWhatsNewModal(win, notice) {
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", `What's New in Homura ${notice.version}`);
 
-  const card = doc.createElementNS(HTML_NS, "div");
-  card.className = "homura-whatsnew-card";
-  card.addEventListener("click", (ev) => ev.stopPropagation());
+  const sheet = doc.createElementNS(HTML_NS, "div");
+  sheet.className = "homura-whatsnew-card homura-whatsnew-sheet";
+  sheet.addEventListener("click", (ev) => ev.stopPropagation());
+
+  // Left Welcome-Tour-style Stage Showcase (100% synced with Theme Forge tokens)
+  const stage = doc.createElementNS(HTML_NS, "div");
+  stage.className = "homura-whatsnew-stage";
+
+  const glowA = doc.createElementNS(HTML_NS, "span");
+  glowA.className = "homura-whatsnew-glow-a";
+  glowA.setAttribute("aria-hidden", "true");
+  const glowB = doc.createElementNS(HTML_NS, "span");
+  glowB.className = "homura-whatsnew-glow-b";
+  glowB.setAttribute("aria-hidden", "true");
+  const accentPill = doc.createElementNS(HTML_NS, "span");
+  accentPill.className = "homura-whatsnew-confetti-pill";
+  accentPill.setAttribute("aria-hidden", "true");
+  const accentDot = doc.createElementNS(HTML_NS, "span");
+  accentDot.className = "homura-whatsnew-confetti-dot";
+  accentDot.setAttribute("aria-hidden", "true");
+
+  const stageTop = doc.createElementNS(HTML_NS, "div");
+  stageTop.className = "homura-whatsnew-stage-top";
+  const themeTag = doc.createElementNS(HTML_NS, "span");
+  themeTag.className = "homura-whatsnew-theme-pill";
+  themeTag.textContent = `Theme: ${activeThemeName}`;
+  const counterEl = doc.createElementNS(HTML_NS, "span");
+  counterEl.className = "homura-whatsnew-stage-counter";
+  stageTop.append(themeTag, counterEl);
+
+  const stageHero = doc.createElementNS(HTML_NS, "div");
+  stageHero.className = "homura-whatsnew-stage-hero";
+  const stageEmblem = doc.createElementNS(HTML_NS, "div");
+  stageEmblem.className = "homura-whatsnew-stage-emblem";
+  if (notice.security) stageEmblem.classList.add("is-security");
+  const stageBadge = doc.createElementNS(HTML_NS, "span");
+  stageBadge.className = "homura-whatsnew-stage-tag";
+  const stageTitle = doc.createElementNS(HTML_NS, "h3");
+  const stageDesc = doc.createElementNS(HTML_NS, "p");
+  stageHero.append(stageEmblem, stageBadge, stageTitle, stageDesc);
+
+  const dotsRow = doc.createElementNS(HTML_NS, "div");
+  dotsRow.className = "homura-whatsnew-dots";
+
+  stage.append(glowA, glowB, accentPill, accentDot, stageTop, stageHero, dotsRow);
+
+  // Right Interactive Patch Notes Panel
+  const panel = doc.createElementNS(HTML_NS, "div");
+  panel.className = "homura-whatsnew-panel";
 
   const head = doc.createElementNS(HTML_NS, "div");
   head.className = "homura-whatsnew-head";
@@ -369,8 +530,8 @@ export function showWhatsNewModal(win, notice) {
     : notice.mode === "hotfix"
       ? "UI Hotfix Applied"
       : notice.mode === "whats-new"
-        ? "Release Highlights"
-        : "Updated cleanly";
+        ? "Release Showcase"
+        : "Updated Cleanly";
   badgeRow.appendChild(badge);
 
   if (notice.previousVersion && notice.previousVersion !== notice.version) {
@@ -387,8 +548,8 @@ export function showWhatsNewModal(win, notice) {
   sub.className = "homura-whatsnew-sub";
   sub.textContent =
     notice.title && !/^homura\s+v?/i.test(notice.title)
-      ? `${notice.title} — bookmarks, extensions, and Theme Forge settings stay untouched.`
-      : "Your profile, extensions, passwords, and Theme Forge palette are ready.";
+      ? `${notice.title} — bookmarks, passwords, extensions, and Theme Forge palette stay preserved.`
+      : "Your bookmarks, passwords, extensions, and Theme Forge palette are ready.";
 
   titleWrap.append(badgeRow, h2, sub);
 
@@ -399,22 +560,41 @@ export function showWhatsNewModal(win, notice) {
   closeBtn.textContent = "×";
 
   head.append(iconBox, titleWrap, closeBtn);
-  card.appendChild(head);
+  panel.appendChild(head);
 
   if (notice.security && notice.securityAdvisory) {
     const adv = doc.createElementNS(HTML_NS, "div");
     adv.className = "homura-whatsnew-advisory";
     adv.textContent = notice.securityAdvisory;
-    card.appendChild(adv);
+    panel.appendChild(adv);
   }
 
   const list = doc.createElementNS(HTML_NS, "div");
   list.className = "homura-whatsnew-list";
-  const items = parseReleaseNotesItems(notice.releaseNotes, notice.version, {
-    security: Boolean(notice.security),
-  });
-  for (const item of items) {
-    const row = doc.createElementNS(HTML_NS, "div");
+
+  const rowEls = [];
+  const dotEls = [];
+
+  const selectHighlight = (idx) => {
+    const count = items.length || 1;
+    selectedIdx = ((idx % count) + count) % count;
+    const item = items[selectedIdx] || {
+      tag: "NEW",
+      title: `Homura ${notice.version}`,
+      body: "Updated and ready to browse.",
+    };
+    counterEl.textContent = `${selectedIdx + 1} / ${count}`;
+    stageBadge.textContent = item.tag || "UPDATE";
+    stageTitle.textContent = item.title;
+    stageDesc.textContent = item.body || "Verified and ready to explore inside Homura.";
+    stageEmblem.replaceChildren(createSvgIcon(doc, iconPathsForHighlightTag(item.tag)));
+    rowEls.forEach((el, i) => el.classList.toggle("is-active", i === selectedIdx));
+    dotEls.forEach((el, i) => el.classList.toggle("is-active", i === selectedIdx));
+  };
+
+  items.forEach((item, idx) => {
+    const row = doc.createElementNS(HTML_NS, "button");
+    row.type = "button";
     row.className = "homura-whatsnew-item";
 
     const itemHead = doc.createElementNS(HTML_NS, "div");
@@ -432,15 +612,44 @@ export function showWhatsNewModal(win, notice) {
       p.textContent = item.body;
       row.appendChild(p);
     }
+    row.addEventListener("click", () => selectHighlight(idx));
+    rowEls.push(row);
     list.appendChild(row);
-  }
-  card.appendChild(list);
+
+    const dot = doc.createElementNS(HTML_NS, "button");
+    dot.type = "button";
+    dot.className = "homura-whatsnew-dot";
+    dot.setAttribute("aria-label", item.title);
+    dot.addEventListener("click", () => selectHighlight(idx));
+    dotEls.push(dot);
+    dotsRow.appendChild(dot);
+  });
+  panel.appendChild(list);
 
   const foot = doc.createElementNS(HTML_NS, "div");
   foot.className = "homura-whatsnew-footer";
 
   const leftBtns = doc.createElementNS(HTML_NS, "div");
   leftBtns.className = "homura-whatsnew-foot-left";
+
+  const forgeBtn = doc.createElementNS(HTML_NS, "button");
+  forgeBtn.type = "button";
+  forgeBtn.className = "homura-conflict-sec-btn";
+  forgeBtn.textContent = "Theme Forge";
+  forgeBtn.addEventListener("click", () => {
+    win.openTrustedLinkIn?.("about:addons#themeforge", "tab");
+    dismiss();
+  });
+
+  const updBtn = doc.createElementNS(HTML_NS, "button");
+  updBtn.type = "button";
+  updBtn.className = "homura-conflict-sec-btn";
+  updBtn.textContent = "Settings";
+  updBtn.addEventListener("click", () => {
+    win.openTrustedLinkIn?.("about:settings#updates", "tab");
+    dismiss();
+  });
+
   const ghBtn = doc.createElementNS(HTML_NS, "button");
   ghBtn.type = "button";
   ghBtn.className = "homura-conflict-sec-btn";
@@ -452,30 +661,29 @@ export function showWhatsNewModal(win, notice) {
     win.openTrustedLinkIn?.(url, "tab");
     dismiss();
   });
-  const updBtn = doc.createElementNS(HTML_NS, "button");
-  updBtn.type = "button";
-  updBtn.className = "homura-conflict-sec-btn";
-  updBtn.textContent = "Update Settings";
-  updBtn.addEventListener("click", () => {
-    win.openTrustedLinkIn?.("about:settings#updates", "tab");
-    dismiss();
-  });
-  leftBtns.append(ghBtn, updBtn);
+
+  leftBtns.append(forgeBtn, updBtn, ghBtn);
 
   const doneBtn = doc.createElementNS(HTML_NS, "button");
   doneBtn.type = "button";
   doneBtn.id = "homura-whats-new-done-btn";
-  doneBtn.className = "homura-conflict-pri-btn";
+  doneBtn.className = "homura-conflict-pri-btn homura-whatsnew-done-btn";
   doneBtn.textContent = "Got It, Let's Browse";
 
   foot.append(leftBtns, doneBtn);
-  card.appendChild(foot);
-  overlay.appendChild(card);
+  panel.appendChild(foot);
+
+  sheet.append(stage, panel);
+  overlay.appendChild(sheet);
 
   const onKeyDown = (ev) => {
     if (ev.key === "Escape") {
       ev.stopPropagation();
       dismiss();
+    } else if (ev.key === "ArrowDown" || ev.key === "ArrowRight") {
+      selectHighlight(selectedIdx + 1);
+    } else if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") {
+      selectHighlight(selectedIdx - 1);
     }
   };
   const dismiss = () => {
@@ -489,6 +697,7 @@ export function showWhatsNewModal(win, notice) {
   win.addEventListener("keydown", onKeyDown, true);
   win.addEventListener("unload", () => win.removeEventListener("keydown", onKeyDown, true), { once: true });
 
+  selectHighlight(0);
   doc.documentElement.appendChild(overlay);
   return overlay;
 }

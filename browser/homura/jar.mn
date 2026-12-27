@@ -10,6 +10,7 @@ browser.jar:
   content/homura/config/ublock_seed.json           (config/ublock_seed.json)
   content/homura/shared/anti-ai-core.mjs           (shared/anti-ai-core.mjs)
   content/homura/shared/backdrop-scenes.mjs        (shared/backdrop-scenes.mjs)
+  content/homura/shared/backup-crypto-core.mjs     (shared/backup-crypto-core.mjs)
   content/homura/shared/dark-mode-core.mjs         (shared/dark-mode-core.mjs)
   content/homura/shared/ember-flight.mjs           (shared/ember-flight.mjs)
   content/homura/shared/importer-core.mjs          (shared/importer-core.mjs)

@@ -345,3 +345,81 @@ test("Manifest & Legal Readiness: all browser/homura assets are packaged and Hom
     }
   }
 });
+
+test("Semantic Gecko Integrator (ESR 153): patches all ESR 153 files cleanly and is idempotent", () => {
+  const tmpGecko = fs.mkdtempSync(path.join(os.tmpdir(), "homura-gecko-153-"));
+  try {
+    writeMockFile(tmpGecko, "browser/components/moz.build", 'DIRS += [\n    "genai",\n    "pocket",\n    "shopping",\n    "urlbar",\n]\n');
+    writeMockFile(tmpGecko, "browser/moz.configure", 'imply_option("MOZ_APP_VENDOR", "Mozilla")\nimply_option("MOZ_NORMANDY", True)\n');
+    writeMockFile(tmpGecko, "toolkit/components/telemetry/moz.build", 'DEFINES["EXAMPLE"] = True\n');
+    writeMockFile(tmpGecko, "browser/app/profile/firefox.js", 'pref("startup.homepage", "about:home");\n');
+    writeMockFile(
+      tmpGecko,
+      "browser/components/about/AboutRedirector.cpp",
+      `static const RedirEntry kRedirMap[] = {\n    {"home", "chrome://browser/content/blanktab.html", 0},\n    {"newtab", "chrome://browser/content/newtab/newtab.html", 0},\n    {"preferences", "chrome://browser/content/preferences/preferences.xhtml", 0},\n};\n`
+    );
+    writeMockFile(tmpGecko, "browser/components/about/components.conf", "pages = [\n    'tabcrashed',\n    'unloads',\n]\n");
+    writeMockFile(tmpGecko, "browser/base/content/browser-init.js", "var gBrowserInit = {\n  _delayedStartup() {\n  }\n};\n");
+    writeMockFile(tmpGecko, "browser/base/content/browser.xhtml", "<html><head><title>Fx</title></head></html>\n");
+    writeMockFile(tmpGecko, "dom/chrome-webidl/ChromeUtils.webidl", "namespace ChromeUtils {\n  Promise<ParentProcInfoDictionary> requestProcInfo();\n};\n");
+    writeMockFile(tmpGecko, "dom/base/ChromeUtils.h", "class ChromeUtils {\n  static already_AddRefed<Promise> RequestProcInfo(GlobalObject& aGlobal, ErrorResult& aRv);\n};\n");
+    writeMockFile(tmpGecko, "dom/base/ChromeUtils.cpp", '#include "ChromeUtils.h"\nnamespace mozilla::dom {\n}  // namespace mozilla::dom\n');
+    writeMockFile(tmpGecko, "browser/base/content/browser-menubar.inc.xhtml", '<menubar><menu id="history-menu"><menupopup><menu id="historyUndoMenu"><menupopup/></menu></menupopup></menu></menubar>\n');
+    writeMockFile(tmpGecko, "browser/base/content/browser-sets.inc.xhtml", '<keyset><key id="key_gotoHistory"\n modifiers="accel"/></keyset>\n');
+    writeMockFile(tmpGecko, "browser/installer/package-manifest.in", "@BINPATH@/browser/chrome/confused_fox.pdf\n@BINPATH@/pingsender@BIN_SUFFIX@\n");
+    writeMockFile(tmpGecko, "browser/base/content/browser-sync.js", 'const { UIState } = ChromeUtils.importESModule(\n  "resource://services-sync/UIState.sys.mjs"\n);\n');
+    writeMockFile(tmpGecko, "browser/components/BrowserGlue.sys.mjs", 'ChromeUtils.defineLazyGetter(\n  lazy,\n  "WeaveService",\n  () => Cc["@mozilla.org/weave/service;1"].getService().wrappedJSObject\n);\n');
+    writeMockFile(tmpGecko, "browser/components/BrowserComponents.manifest", 'category browser-window-delayed-startup moz-src:///browser/components/genai/LinkPreview.sys.mjs LinkPreview.init\ncategory browser-idle-startup resource:///modules/GenAI.sys.mjs GenAI.init\n');
+    writeMockFile(
+      tmpGecko,
+      "browser/base/content/nsContextMenu.sys.mjs",
+      'this.showItem(\n  "context-previewlink",\n  lazy.LinkPreview.shouldShowContextMenu(this)\n);\nlazy.GenAI.buildAskChatMenu(document.getElementById("context-ask-chat"), {\n  browser: this.browser,\n});\nlazy.LinkPreview.handleContextMenuClick(url, this);\n'
+    );
+    writeMockFile(
+      tmpGecko,
+      "browser/components/newtab/AboutNewTabRedirector.sys.mjs",
+      'class BaseAboutNewTabRedirector {\n  get defaultURL() {\n    return "resource://newtab/prerendered/activity-stream.html";\n  }\n\n  newChannel() {}\n  getChromeURI() {\n    return Services.io.newURI("chrome://browser/content/blanktab.html");\n  }\n}\nexport class AboutNewTabRedirectorParent {\n  newChannel(uri, loadInfo) {\n    let chromeURI = this.getChromeURI(uri);\n    if (uri.spec.startsWith("about:home")) {\n      chromeURI = Services.io.newURI(this.defaultURL);\n    }\n    if (!this.#addonInitialized) {\n      return this.#getSuspendedChannel(resultChannel);\n    }\n    return resultChannel;\n  }\n}\nexport class AboutNewTabRedirectorChild {\n  newChannel(uri, loadInfo) {\n    let pageURI;\n    if (uri.spec.startsWith("about:home")) {\n      pageURI = Services.io.newURI(this.defaultURL);\n    } else {\n      if (lazy.BUILTIN_NEWTAB_ENABLED) {\n        pageURI = Services.io.newURI(this.defaultURL);\n      } else {\n        pageURI = this.getChromeURI(uri);\n      }\n    }\n    return resultChannel;\n  }\n}\n'
+    );
+    writeMockFile(
+      tmpGecko,
+      "browser/components/sidebar/sidebar-main.mjs",
+      'new Localization(["browser/sidebar.ftl", "preview/genai.ftl"], true);\n  getEntrypointValues(action) {\n    let providerInfo;\n    if (action.view === "viewGenaiChatSidebar") {\n      providerInfo = lazy.GenAI.currentChatProviderInfo;\n      action.tooltiptext = providerInfo.name;\n    }\n  }\n  await lazy.GenAI.buildAskChatMenu(this._contextMenu, {\n    source: "tool",\n  });\n'
+    );
+    writeMockFile(
+      tmpGecko,
+      "browser/components/tabbrowser/content/tabgroup-menu.js",
+      'ChromeUtils.importESModule(\n  "chrome://browser/content/genai/content/model-optin.mjs",\n  {\n    global: "current",\n  }\n);\n'
+    );
+    writeMockFile(
+      tmpGecko,
+      "browser/themes/BuiltInThemeConfig.sys.mjs",
+      'export const BuiltInThemeConfig = new Map([\n  [\n    "firefox-compact-light@mozilla.org",\n    {\n      version: "1.3.4",\n    },\n  ],\n  [\n    "firefox-compact-dark@mozilla.org",\n    {\n      version: "1.3.4",\n    },\n  ],\n  [\n    "firefox-alpenglow@mozilla.org",\n    {\n      version: "1.5.3",\n    },\n  ],\n]);\n'
+    );
+    writeMockFile(
+      tmpGecko,
+      "toolkit/xre/nsXREDirProvider.cpp",
+      '#if defined(XP_MACOSX) || defined(XP_WIN)\n\n  static const char* const sXR = "Mozilla";\n  rv = aFile->AppendNative(nsDependentCString(sXR));\n  NS_ENSURE_SUCCESS(rv, rv);\n\n  static const char* const sExtensions = "Extensions";\n  rv = aFile->AppendNative(nsDependentCString(sExtensions));\n  NS_ENSURE_SUCCESS(rv, rv);\n#endif\n'
+    );
+    writeMockFile(
+      tmpGecko,
+      "toolkit/library/moz.build",
+      'if CONFIG["OS_ARCH"] == "WINNT":\n    OS_LIBS += [\n        "ole32",\n        "version",\n    ]\n'
+    );
+
+    const first = integrateGeckoSource(tmpGecko);
+    assert.ok(first.every((r) => r.status === "integrated"), JSON.stringify(first));
+    assert.ok(fs.readFileSync(path.join(tmpGecko, "browser/components/about/components.conf"), "utf-8").includes("'themeforge'"));
+    const menubar153 = fs.readFileSync(path.join(tmpGecko, "browser/base/content/browser-menubar.inc.xhtml"), "utf-8");
+    assert.ok(menubar153.includes('<menu id="history-menu" hidden="true">'));
+    assert.ok(menubar153.includes('id="historyUndoMenu"'));
+    assert.ok(fs.readFileSync(path.join(tmpGecko, "toolkit/xre/nsXREDirProvider.cpp"), "utf-8").includes('"HomuraWare"'));
+    assert.ok(fs.readFileSync(path.join(tmpGecko, "toolkit/library/moz.build"), "utf-8").includes('"synchronization"'));
+    assert.ok(!fs.readFileSync(path.join(tmpGecko, "browser/themes/BuiltInThemeConfig.sys.mjs"), "utf-8").includes("firefox-alpenglow"));
+    assert.ok(!fs.readFileSync(path.join(tmpGecko, "browser/installer/package-manifest.in"), "utf-8").includes("pingsender"));
+
+    const second = integrateGeckoSource(tmpGecko);
+    assert.ok(second.every((r) => r.status === "already-integrated"));
+  } finally {
+    fs.rmSync(tmpGecko, { recursive: true, force: true });
+  }
+});

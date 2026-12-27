@@ -36,10 +36,29 @@ export const WALLPAPER_FIT_OPTIONS = Object.freeze([
   { id: "tile", label: "Repeat Tile" },
 ]);
 
+export const CHROME_GLITTER_OPTIONS = Object.freeze([
+  { id: "auto", label: "Scene Match" },
+  { id: "none", label: "Off" },
+  { id: "fairy-dust", label: "Jewel Fairy Dust" },
+  { id: "moving-stars", label: "Moving Starfield" },
+]);
+
 const BAR_STYLE_IDS = new Set(BAR_STYLE_OPTIONS.map((o) => o.id));
 const TAB_STYLE_IDS = new Set(TAB_STYLE_OPTIONS.map((o) => o.id));
 const URLBAR_STYLE_IDS = new Set(URLBAR_STYLE_OPTIONS.map((o) => o.id));
 const WALLPAPER_FIT_IDS = new Set(WALLPAPER_FIT_OPTIONS.map((o) => o.id));
+const CHROME_GLITTER_IDS = new Set(CHROME_GLITTER_OPTIONS.map((o) => o.id));
+
+export function resolveChromeGlitter(theme) {
+  const raw = String(theme?.effects?.chromeGlitter || "").trim();
+  if (raw === "none" || raw === "fairy-dust" || raw === "moving-stars") {
+    return raw;
+  }
+  const scene = resolveSceneStyle(theme);
+  if (scene === "crystal-prism") return "fairy-dust";
+  if (scene === "starry-cosmos") return "moving-stars";
+  return "none";
+}
 
 export const THEME_PRESETS = Object.freeze({
   "dark-flames-night": {
@@ -323,44 +342,92 @@ export const THEME_PRESETS = Object.freeze({
   },
   "celestial-quartz": {
     id: "celestial-quartz",
-    name: "Celestial Quartz",
+    name: "Abyssal Prism",
     author: "Homura",
     version: 1,
     colors: {
-      bgVoid: "#1B1F29",
-      bgSurface: "#242936",
-      bgElevated: "#2F3646",
-      tabActiveBg: "#394254",
-      flamePrimary: "#4EEAD8",
-      flameSecondary: "#E8B8FF",
-      flameCrimson: "#F9A8D4",
-      borderSubtle: "#4A5468",
-      textPrimary: "#F8FAFC",
-      textMuted: "#C4CDD9",
-      ramCool: "#5EEAD4",
-      ramWarm: "#FDE68A",
-      ramHot: "#FDA4AF",
-      ramAsh: "#94A3B8",
+      bgVoid: "#06080E",
+      bgSurface: "#0B101B",
+      bgElevated: "#121A2B",
+      tabActiveBg: "#19243A",
+      flamePrimary: "#10E8A5",
+      flameSecondary: "#A855F7",
+      flameCrimson: "#38BDF8",
+      borderSubtle: "#1F2D47",
+      textPrimary: "#ECFDF9",
+      textMuted: "#8CA8C8",
+      ramCool: "#10E8A5",
+      ramWarm: "#38BDF8",
+      ramHot: "#A855F7",
+      ramAsh: "#64748B",
     },
     gradient: {
       enabled: true,
-      angleDeg: 118,
-      start: "#283540",
-      mid: "#242834",
-      end: "#352C3D",
+      angleDeg: 132,
+      start: "#071A19",
+      mid: "#070912",
+      end: "#1A0D2E",
       chromeImage: "",
       newTabImage: "",
     },
     geometry: {
       radiusPx: 10,
       tabHeightPx: 36,
-      glowIntensity: 0.84,
+      glowIntensity: 0.86,
       density: "compact",
     },
     effects: {
       windowsMica: true,
       emberParticles: true,
       chromeBlurPx: 14,
+      chromeGlitter: "auto",
+    },
+    typography: {
+      uiFont: "Segoe UI Variable, Segoe UI, system-ui, sans-serif",
+      monoFont: "Cascadia Mono, Consolas, monospace",
+    },
+  },
+  "midnight-cosmos": {
+    id: "midnight-cosmos",
+    name: "Midnight Cosmos",
+    author: "Homura",
+    version: 1,
+    colors: {
+      bgVoid: "#000000",
+      bgSurface: "#0A0A0F",
+      bgElevated: "#13131C",
+      tabActiveBg: "#1B1B26",
+      flamePrimary: "#A855F7",
+      flameSecondary: "#E2E8F0",
+      flameCrimson: "#9400FF",
+      borderSubtle: "#272734",
+      textPrimary: "#FFFFFF",
+      textMuted: "#A1A7B5",
+      ramCool: "#38BDF8",
+      ramWarm: "#FBBF24",
+      ramHot: "#9400FF",
+      ramAsh: "#6B7280",
+    },
+    gradient: {
+      enabled: true,
+      angleDeg: 180,
+      start: "#000000",
+      mid: "#050509",
+      end: "#0C0714",
+      chromeImage: "",
+      newTabImage: "",
+    },
+    geometry: {
+      radiusPx: 8,
+      tabHeightPx: 34,
+      glowIntensity: 0.78,
+      density: "compact",
+    },
+    effects: {
+      windowsMica: true,
+      emberParticles: true,
+      chromeBlurPx: 12,
+      chromeGlitter: "auto",
     },
     typography: {
       uiFont: "Segoe UI Variable, Segoe UI, system-ui, sans-serif",
@@ -539,6 +606,7 @@ export function sanitizeTheme(raw) {
       windowsMica: Boolean(effects.windowsMica ?? base.effects.windowsMica),
       emberParticles: Boolean(effects.emberParticles ?? base.effects.emberParticles),
       chromeBlurPx: cleanNumber(effects.chromeBlurPx, 0, 32, base.effects.chromeBlurPx),
+      chromeGlitter: CHROME_GLITTER_IDS.has(effects.chromeGlitter) ? effects.chromeGlitter : "auto",
     },
     typography: {
       uiFont: cleanFont(typography.uiFont, base.typography.uiFont),

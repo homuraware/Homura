@@ -1,6 +1,7 @@
 import { HomuraBridge } from "../shared/homura-ui-bridge.js";
 import {
   BAR_STYLE_OPTIONS,
+  CHROME_GLITTER_OPTIONS,
   SCENE_STYLES,
   TAB_STYLE_OPTIONS,
   THEME_PRESETS,
@@ -36,7 +37,8 @@ const PRESET_TAGLINES = {
   "obsidian-frost": "Aurora Sapphire · Cyan · Orchid",
   "neon-ember-arcade": "Synth Violet · Arcade Flame",
   "sunset-phoenix": "Golden Hour · Berry · Phoenix",
-  "celestial-quartz": "Stormy Grey · White Crystals · Rainbow Pastel",
+  "celestial-quartz": "Obsidian Black · Emerald · Sapphire · Purple",
+  "midnight-cosmos": "Pitch Black · Moving Cosmos Starfield",
 };
 
 const IS_EMBEDDED_ADDONS = new URLSearchParams(window.location.search).get("embedded") === "addons";
@@ -377,6 +379,8 @@ function syncFormValues() {
   document.getElementById("eff-particles").checked = currentTheme.effects.emberParticles;
   const sceneSel = document.getElementById("scene-style");
   if (sceneSel) sceneSel.value = resolveSceneStyle(currentTheme);
+  const glitterSel = document.getElementById("chrome-glitter");
+  if (glitterSel) glitterSel.value = currentTheme.effects?.chromeGlitter || "auto";
   document.getElementById("ui-font").value = currentTheme.typography.uiFont;
 
   document.getElementById("sched-enabled").checked = schedule.enabled;
@@ -524,6 +528,16 @@ function bindControls() {
     }
   }
 
+  const glitterSelect = document.getElementById("chrome-glitter");
+  if (glitterSelect && glitterSelect.options.length === 0) {
+    for (const g of CHROME_GLITTER_OPTIONS) {
+      const opt = document.createElement("option");
+      opt.value = g.id;
+      opt.textContent = g.label;
+      glitterSelect.appendChild(opt);
+    }
+  }
+
   const fitSelect = document.getElementById("newtab-fit");
   if (fitSelect && fitSelect.options.length === 0) {
     for (const f of WALLPAPER_FIT_OPTIONS) {
@@ -620,6 +634,7 @@ function bindControls() {
   bindInput("eff-mica", (el) => { currentTheme.effects.windowsMica = el.checked; });
   bindInput("eff-particles", (el) => { currentTheme.effects.emberParticles = el.checked; });
   bindInput("scene-style", (el) => { currentTheme.sceneStyle = resolveSceneStyle({ sceneStyle: el.value }); });
+  bindInput("chrome-glitter", (el) => { currentTheme.effects.chromeGlitter = el.value; });
   bindInput("ui-font", (el) => { currentTheme.typography.uiFont = el.value; });
 
   document.getElementById("save-custom-btn")?.addEventListener("click", async () => {

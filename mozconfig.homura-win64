@@ -34,5 +34,4 @@ ac_add_options --enable-eme=widevine
 mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-homura-win64
 export MOZ_TELEMETRY_REPORTING=
 export MOZ_REQUIRE_SIGNING=
-export MOZ_INCLUDE_SOURCE_INFO=1
 export MOZ_APP_REMOTINGNAME=HomuraPortable

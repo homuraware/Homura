@@ -1165,13 +1165,36 @@ export class HomuraPagesParent extends JSWindowActorParent {
       }
 
       case "HomuraPages:ExportBackup": {
+        const includeLogins = message.data?.includeLogins !== false;
         const bookmarks = await this._getBookmarks();
+        let logins = [];
+        if (includeLogins) {
+          try {
+            const rawLogins = await Services.logins.getAllLoginsAsync?.() || Services.logins.getAllLogins();
+            logins = rawLogins.map((l) => ({
+              origin: String(l.origin || ""),
+              httpRealm: l.httpRealm ? String(l.httpRealm) : null,
+              formActionOrigin: l.formActionOrigin ? String(l.formActionOrigin) : null,
+              username: String(l.username || ""),
+              password: String(l.password || ""),
+              usernameField: String(l.usernameField || ""),
+              passwordField: String(l.passwordField || ""),
+            }));
+          } catch {
+            logins = [];
+          }
+        }
         return {
-          version: 1,
+          version: 2,
           exportedAt: new Date().toISOString(),
           theme: ThemeForge.getActiveTheme(),
           settings: this._readAllSettings(),
           bookmarks,
+          logins,
+          workspaces: {
+            active: Services.prefs.getStringPref("homura.workspaces.active", "general"),
+            custom: getJsonPref("homura.workspaces.customJson", []),
+          },
           exceptions: {
             antiAi: Services.prefs.getStringPref("homura.antiAi.bypassHosts", "[]"),
             darkMode: Services.prefs.getStringPref("homura.darkMode.bypassHosts", "[]"),
@@ -1232,6 +1255,7 @@ export class HomuraPagesParent extends JSWindowActorParent {
           if ("mutedKeywords" in data.startpage) setJsonPref("homura.startpage.mutedKeywords", data.startpage.mutedKeywords);
           BRIEFING_CACHE.clear();
         }
+        let bmAdded = 0;
         if (Array.isArray(data.bookmarks)) {
           const existing = new Set((await this._getBookmarks()).map((b) => b.url));
           for (const bm of data.bookmarks) {
@@ -1241,10 +1265,55 @@ export class HomuraPagesParent extends JSWindowActorParent {
                 title: bm.title || bm.url,
                 url: bm.url,
               });
+              bmAdded += 1;
             }
           }
         }
-        return true;
+        let loginsAdded = 0;
+        if (Array.isArray(data.logins)) {
+          const existingKeys = new Set();
+          try {
+            const curLogins = await Services.logins.getAllLoginsAsync?.() || Services.logins.getAllLogins();
+            for (const l of curLogins) {
+              existingKeys.add(`${l.origin}||${l.username || ""}`);
+            }
+          } catch {
+            // ignore read failure
+          }
+          for (const row of data.logins) {
+            if (!row?.origin || row.password == null) continue;
+            const k = `${row.origin}||${row.username || ""}`;
+            if (existingKeys.has(k)) continue;
+            try {
+              const info = Cc["@mozilla.org/login-manager/loginInfo;1"].createInstance(Ci.nsILoginInfo);
+              info.init(
+                String(row.origin),
+                row.formActionOrigin ?? (row.httpRealm ? null : String(row.origin)),
+                row.httpRealm || null,
+                String(row.username || ""),
+                String(row.password || ""),
+                String(row.usernameField || ""),
+                String(row.passwordField || "")
+              );
+              await Services.logins.addLoginAsync(info);
+              existingKeys.add(k);
+              loginsAdded += 1;
+            } catch {
+              // skip invalid/duplicate
+            }
+          }
+        }
+        let wsRestored = 0;
+        if (data.workspaces && typeof data.workspaces === "object") {
+          if (Array.isArray(data.workspaces.custom)) {
+            setJsonPref("homura.workspaces.customJson", data.workspaces.custom);
+            wsRestored = data.workspaces.custom.length;
+          }
+          if (typeof data.workspaces.active === "string" && data.workspaces.active) {
+            Services.prefs.setStringPref("homura.workspaces.active", data.workspaces.active);
+          }
+        }
+        return { ok: true, counts: { bookmarks: bmAdded, logins: loginsAdded, workspaces: wsRestored } };
       }
 
       case "HomuraPages:GetTimeTravelState":

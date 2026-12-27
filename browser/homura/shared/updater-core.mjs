@@ -4,8 +4,8 @@
  * HomuraUpdaterUi, and automated unit tests.
  */
 
-export const HOMURA_VERSION = "0.9.2-beta.4";
-export const HOMURA_GECKO_BASE = "140.17.1";
+export const HOMURA_VERSION = "1.0.0-beta.1";
+export const HOMURA_GECKO_BASE = "153.9.0";
 export const HOMURA_NEWTAB_URL = "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml";
 export const DEFAULT_GITHUB_REPO = "homuraware/Homura";
 export const DEFAULT_MANIFEST_URL = `https://api.github.com/repos/${DEFAULT_GITHUB_REPO}/releases/latest`;
@@ -342,7 +342,13 @@ export const SETTINGS_PREF_MAP = Object.freeze({
   "performance.ramBadgeUnitMode": { pref: "homura.ramBadge.unitMode", type: "string" },
   "performance.ramBadgeRefreshMs": { pref: "homura.ramBadge.refreshMs", type: "int" },
   "performance.hardwareVideoDecode": { pref: "media.hardware-video-decoding.enabled", type: "bool" },
+  "performance.bfcachePages": { pref: "browser.sessionhistory.max_total_viewers", type: "int" },
+  "performance.http3Enabled": { pref: "network.http.http3.enable", type: "bool" },
+  "privacy.crossOriginReferrerTrim": { pref: "network.http.referer.XOriginTrimmingPolicy", type: "int" },
   "appearance.verticalTabs": { pref: "homura.ui.verticalTabs", type: "bool" },
+  "appearance.uiScalePct": { pref: "homura.ui.scalePct", type: "int" },
+  "appearance.highContrastFocus": { pref: "homura.ui.highContrastFocus", type: "bool" },
+  "appearance.reduceMotion": { pref: "homura.ui.reduceMotion", type: "bool" },
   "appearance.pictureInPicture": { pref: "media.videocontrols.picture-in-picture.enabled", type: "bool" },
   "appearance.emberParticles": { pref: "homura.ui.emberParticles", type: "bool" },
   "appearance.atmosphericMenus": { pref: "homura.ui.atmosphericMenus", type: "bool" },
@@ -369,6 +375,31 @@ export const SETTINGS_PREF_MAP = Object.freeze({
  * remote release markdown has no detailed bullet list.
  */
 export const RELEASE_CHANGELOG = Object.freeze({
+  "1.0.0-beta.1": {
+    title: "Gecko 153.9.0esr Security Rebase, Midnight Cosmos, Abyssal Prism & Thermal Engine v2",
+    highlights: [
+      {
+        tag: "SECURITY",
+        title: "Full C++/Rust Rebase onto Gecko 153.9.0esr + 4s Auto-Close Security Patcher",
+        body: "Rebuilt Homura's core engine onto upstream 153.9.0esr security fixes with TLS 1.2+ floor, OCSP validation, strict cross-origin referrer trimming, and a fast 4-second auto-close mandatory security update countdown.",
+      },
+      {
+        tag: "THEME FORGE",
+        title: "New Midnight Cosmos Starfield & Dark Abyssal Prism Themes + Universal Top-Bar FX",
+        body: "Added GPU-composited Midnight Cosmos animated starfield and dark Abyssal Prism (emerald, sapphire, royal amethyst, obsidian) presets, plus universal animated Fairy Dust and Moving Stars top-bar effects across any theme.",
+      },
+      {
+        tag: "PERFORMANCE",
+        title: "Thermal Engine v2, Memory-Pressure Sweeper, HTTP/3 QUIC & Instant Back/Forward",
+        body: "Connected live RAM ceiling eviction and OS memory-pressure relief inside TabThermalEngine alongside shader pre-caching, HTTP/3 QUIC, and fast 1-page bfcache navigation.",
+      },
+      {
+        tag: "EASE OF ACCESS",
+        title: "Tour-Style What's New, Live Shield Inspector, Encrypted Backup Sync & Vertical Tabs",
+        body: "Added a Welcome-Tour-grade on-theme Patch Notes showcase, live site Shield & certificate stats, AES-256-GCM encrypted .homura-backup portable sync, Alt+V Vertical Tabs, draggable Split View ratio divider, UI scaling, and high-contrast focus rings.",
+      },
+    ],
+  },
   "0.9.2-beta.4": {
     title: "Celestial Quartz Theme Forge Preset & Pastel Fairy Dust",
     highlights: [

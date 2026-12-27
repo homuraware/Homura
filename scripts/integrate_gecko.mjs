@@ -35,7 +35,7 @@ function editFile(geckoDir, relPath, transformFn, required = true, checkOnly = f
 function editFirstExistingFile(geckoDir, relPaths, transformFn, required = true, checkOnly = false) {
   for (const relPath of relPaths) {
     if (fs.existsSync(path.join(geckoDir, relPath))) {
-      return editFile(geckoDir, relPath, transformFn, required, checkOnly);
+      return editFile(geckoDir, relPath, (src) => transformFn(src, relPath), required, checkOnly);
     }
   }
   if (required) {
@@ -117,15 +117,18 @@ export function integrateGeckoSource(geckoDir, options = {}) {
           `$1"chrome://homura/content/pages/welcome/homura-welcome.xhtml"`
         );
 
+      const childFlag = out.includes("URI_CAN_LOAD_IN_CHILD")
+        ? "nsIAboutModule::URI_CAN_LOAD_IN_CHILD"
+        : "nsIAboutModule::URI_CAN_LOAD_IN_PRIVILEGEDABOUT_PROCESS | nsIAboutModule::URI_MUST_LOAD_IN_CHILD";
       const homuraEntries = [
         ['"themeforge"', '{"themeforge", "chrome://homura/content/pages/themeforge/theme-forge.xhtml", nsIAboutModule::ALLOW_SCRIPT | nsIAboutModule::IS_SECURE_CHROME_UI},'],
         ['"settings"', '{"settings", "chrome://homura/content/pages/settings/homura-settings.xhtml", nsIAboutModule::ALLOW_SCRIPT | nsIAboutModule::IS_SECURE_CHROME_UI},'],
-        ['"ember"', '{"ember", "chrome://homura/content/pages/arcade/ember-arcade.xhtml", nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT | nsIAboutModule::URI_CAN_LOAD_IN_CHILD | nsIAboutModule::ALLOW_SCRIPT},'],
-        ['"timetravel"', '{"timetravel", "chrome://homura/content/pages/timetravel/time-travel.xhtml", nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT | nsIAboutModule::URI_CAN_LOAD_IN_CHILD | nsIAboutModule::ALLOW_SCRIPT},'],
-        ['"welcome"', '{"welcome", "chrome://homura/content/pages/welcome/homura-welcome.xhtml", nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT | nsIAboutModule::URI_CAN_LOAD_IN_CHILD | nsIAboutModule::ALLOW_SCRIPT},'],
-        ['"thanks"', '{"thanks", "chrome://homura/content/pages/welcome/homura-welcome.xhtml", nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT | nsIAboutModule::URI_CAN_LOAD_IN_CHILD | nsIAboutModule::ALLOW_SCRIPT},'],
-        ['"legal"', '{"legal", "chrome://homura/content/pages/legal/homura-legal.xhtml", nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT | nsIAboutModule::URI_CAN_LOAD_IN_CHILD | nsIAboutModule::ALLOW_SCRIPT},'],
-        ['"scorch"', '{"scorch", "chrome://homura/content/pages/scorch/scorch-mode.xhtml", nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT | nsIAboutModule::URI_CAN_LOAD_IN_CHILD | nsIAboutModule::ALLOW_SCRIPT},'],
+        ['"ember"', `{"ember", "chrome://homura/content/pages/arcade/ember-arcade.xhtml", nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT | ${childFlag} | nsIAboutModule::ALLOW_SCRIPT},`],
+        ['"timetravel"', `{"timetravel", "chrome://homura/content/pages/timetravel/time-travel.xhtml", nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT | ${childFlag} | nsIAboutModule::ALLOW_SCRIPT},`],
+        ['"welcome"', `{"welcome", "chrome://homura/content/pages/welcome/homura-welcome.xhtml", nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT | ${childFlag} | nsIAboutModule::ALLOW_SCRIPT},`],
+        ['"thanks"', `{"thanks", "chrome://homura/content/pages/welcome/homura-welcome.xhtml", nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT | ${childFlag} | nsIAboutModule::ALLOW_SCRIPT},`],
+        ['"legal"', `{"legal", "chrome://homura/content/pages/legal/homura-legal.xhtml", nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT | ${childFlag} | nsIAboutModule::ALLOW_SCRIPT},`],
+        ['"scorch"', `{"scorch", "chrome://homura/content/pages/scorch/scorch-mode.xhtml", nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT | ${childFlag} | nsIAboutModule::ALLOW_SCRIPT},`],
       ];
 
       const mapMatch = out.match(/(?:static\s+)?(?:const\s+|constexpr\s+)?RedirEntry\s+kRedirMap\[\]\s*=\s*\{/);
@@ -145,6 +148,26 @@ export function integrateGeckoSource(geckoDir, options = {}) {
       return out;
     }, true, checkOnly)
   );
+  if (fs.existsSync(path.join(geckoDir, "browser/components/about/components.conf"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "browser/components/about/components.conf",
+        (src) => {
+          const extras = ["themeforge", "ember", "timetravel", "thanks", "legal", "scorch"]
+            .filter((name) => !src.includes(`'${name}'`))
+            .map((name) => `    '${name}',`);
+          if (!extras.length) return src;
+          return src.replace(
+            /(\s*'tabcrashed',?\r?\n)/,
+            `$1    # ${MARKER}\n${extras.join("\n")}\n`
+          );
+        },
+        false,
+        checkOnly
+      )
+    );
+  }
 
   // 5. Boot HomuraBootstrap inside browser-init.js
   results.push(
@@ -174,7 +197,8 @@ export function integrateGeckoSource(geckoDir, options = {}) {
       geckoDir,
       ["dom/chrome-webidl/ChromeUtils.webidl", "dom/webidl/ChromeUtils.webidl"],
       (src) => {
-        const webidlDecls = `\n  // ${MARKER}\n  [Throws]\n  void homuraTrimTabMemory(unsigned long long aProcessId, boolean aAggressive);\n  [ChromeOnly]\n  void homuraSetStreamingShield(any aWindow, boolean aShielded);\n`;
+        const retType = /\bundefined\s+/m.test(src) || !/\bvoid\s+/m.test(src) ? "undefined" : "void";
+        const webidlDecls = `\n  // ${MARKER}\n  [Throws]\n  ${retType} homuraTrimTabMemory(unsigned long long aProcessId, boolean aAggressive);\n  [ChromeOnly]\n  ${retType} homuraSetStreamingShield(any aWindow, boolean aShielded);\n`;
         return src.replace(
           /(Promise<[^>]+>\s+requestProcInfo\([^)]*\);)/,
           `$1${webidlDecls}`
@@ -235,19 +259,32 @@ export function integrateGeckoSource(geckoDir, options = {}) {
     )
   );
   results.push(
-    editFile(
+    editFirstExistingFile(
       geckoDir,
-      "browser/base/content/browser-menubar.inc",
-      (src) => `<!-- ${MARKER} -->\n` + src.replace(/<menu\s+id="history-menu"[\s\S]*?<\/menu>/m, ""),
+      ["browser/base/content/browser-menubar.inc.xhtml", "browser/base/content/browser-menubar.inc"],
+      (src, relPath) => {
+        if (!src.includes('id="history-menu"')) return src;
+        if (relPath.endsWith(".xhtml")) {
+          const hiddenMenu = src.replace(
+            /<menu\s+id="history-menu"(?![^>]*hidden=)/,
+            `<menu id="history-menu" hidden="true"`
+          );
+          return `<!-- ${MARKER} -->\n${hiddenMenu}`;
+        }
+        return `<!-- ${MARKER} -->\n` + src.replace(/<menu\s+id="history-menu"[\s\S]*?<\/menu>/m, "");
+      },
       false,
       checkOnly
     )
   );
   results.push(
-    editFile(
+    editFirstExistingFile(
       geckoDir,
-      "browser/base/content/browser-sets.inc",
-      (src) => `<!-- ${MARKER} -->\n` + src.replace(/<key\s+id="key_gotoHistory"[^>]*\/>/gm, ""),
+      ["browser/base/content/browser-sets.inc.xhtml", "browser/base/content/browser-sets.inc"],
+      (src) => {
+        if (!src.includes('id="key_gotoHistory"')) return src;
+        return `<!-- ${MARKER} -->\n` + src.replace(/<key\s+id="key_gotoHistory"[\s\S]*?\/>/m, "");
+      },
       false,
       checkOnly
     )
@@ -256,7 +293,11 @@ export function integrateGeckoSource(geckoDir, options = {}) {
     editFile(
       geckoDir,
       "browser/installer/package-manifest.in",
-      (src) => `; ${MARKER}\n` + src.replace(/^.*confused_fox\.pdf.*\r?\n/gm, ""),
+      (src) =>
+        `; ${MARKER}\n` +
+        src
+          .replace(/^.*confused_fox\.pdf.*\r?\n/gm, "")
+          .replace(/^.*pingsender.*\r?\n/gm, ""),
       false,
       checkOnly
     )
@@ -311,18 +352,64 @@ export function integrateGeckoSource(geckoDir, options = {}) {
       );
     }
   }
+  if (fs.existsSync(path.join(geckoDir, "browser/base/content/browser-sync.js"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "browser/base/content/browser-sync.js",
+        (src) => {
+          const re = /const\s+\{\s*UIState\s*\}\s*=\s*ChromeUtils\.importESModule\(\s*"resource:\/\/services-sync\/UIState\.sys\.mjs"\s*\);/m;
+          if (!re.test(src)) return src;
+          return src.replace(
+            re,
+            `// ${MARKER}: Sync modules are omitted when MOZ_SERVICES_SYNC is disabled\nlet UIState;\ntry {\n  ({ UIState } = ChromeUtils.importESModule("resource://services-sync/UIState.sys.mjs"));\n} catch {\n  UIState = { ON_UPDATE: "sync-ui-state:update", STATUS_NOT_CONFIGURED: "not_configured", STATUS_LOGIN_FAILED: "login_failed", STATUS_NOT_VERIFIED: "not_verified", STATUS_SIGNED_IN: "signed_in", get: () => ({ status: "not_configured", syncEnabled: false }), isReady: () => false };\n}`
+          );
+        },
+        false,
+        checkOnly
+      )
+    );
+  }
+  if (fs.existsSync(path.join(geckoDir, "browser/components/BrowserGlue.sys.mjs"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "browser/components/BrowserGlue.sys.mjs",
+        (src) => {
+          const re = /ChromeUtils\.defineLazyGetter\(\s*lazy,\s*"WeaveService",\s*\(\)\s*=>\s*Cc\["@mozilla\.org\/weave\/service;1"\]\.getService\(\)\.wrappedJSObject\s*\);/m;
+          if (!re.test(src)) return src;
+          return src.replace(
+            re,
+            `// ${MARKER}: Sync service is omitted when MOZ_SERVICES_SYNC is disabled\nChromeUtils.defineLazyGetter(lazy, "WeaveService", () => {\n  try {\n    return Cc["@mozilla.org/weave/service;1"].getService().wrappedJSObject;\n  } catch {\n    return { enabled: false, init() {}, whenLoaded: async () => {} };\n  }\n});`
+          );
+        },
+        false,
+        checkOnly
+      )
+    );
+  }
 
-  // 10. Treat Nightfall Hearth start page URI as a blank initial page so the URL bar shows "Search or enter address"
+  // 10. Treat Nightfall Hearth start page URI as a blank initial page and route about:home / about:newtab
   if (fs.existsSync(path.join(geckoDir, "browser/base/content/browser.js"))) {
     results.push(
       editFile(
         geckoDir,
         "browser/base/content/browser.js",
-        (src) =>
-          src.replace(
+        (src) => {
+          let out = src.replace(
             /(var\s+gInitialPages\s*=\s*\[[\s\S]*?)"chrome:\/\/browser\/content\/blanktab\.html",?/,
             `$1"chrome://browser/content/blanktab.html",\n  // ${MARKER}: Keep URL bar empty on Nightfall Hearth start page\n  "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml",`
-          ),
+          );
+          out = out.replace(
+            /(location\s*==\s*"chrome:\/\/browser\/content\/blanktab\.html"\s*\|\|)/,
+            `$1\n      location == "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml" ||`
+          );
+          out = out.replace(
+            /^(\s*)SaveToPocket\.onLocationChange\(window\);/m,
+            `$1try { SaveToPocket.onLocationChange(window); } catch { /* Homura strips pocket */ }`
+          );
+          return out;
+        },
         false,
         checkOnly
       )
@@ -338,6 +425,178 @@ export function integrateGeckoSource(geckoDir, options = {}) {
             /(aURL\s*==\s*"chrome:\/\/browser\/content\/blanktab\.html")/,
             `$1 ||\n    // ${MARKER}: Treat Nightfall Hearth as blank start/newtab URL\n    aURL == "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml"`
           ),
+        false,
+        checkOnly
+      )
+    );
+  }
+
+  // 11. Strip stripped-module crashes (GenAI, Pocket, LinkPreview) and route AboutNewTabRedirector -> Nightfall Hearth
+  if (fs.existsSync(path.join(geckoDir, "browser/components/BrowserComponents.manifest"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "browser/components/BrowserComponents.manifest",
+        (src) => {
+          let out = src
+            .replace(/^category\s+browser-before-ui-startup\s+chrome:\/\/pocket\/content\/SaveToPocket\.sys\.mjs[^\r\n]*/gm, (m) => `# ${MARKER}\n# ${m}`)
+            .replace(/^category\s+browser-window-delayed-startup\s+moz-src:\/\/\/browser\/components\/genai\/LinkPreview\.sys\.mjs[^\r\n]*/gm, (m) => `# ${MARKER}\n# ${m}`)
+            .replace(/^category\s+browser-idle-startup\s+resource:\/\/\/modules\/GenAI\.sys\.mjs[^\r\n]*/gm, (m) => `# ${MARKER}\n# ${m}`);
+          if (out !== src && !out.includes(MARKER)) out = `# ${MARKER}\n${out}`;
+          return out;
+        },
+        false,
+        checkOnly
+      )
+    );
+  }
+  if (fs.existsSync(path.join(geckoDir, "browser/base/content/nsContextMenu.sys.mjs"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "browser/base/content/nsContextMenu.sys.mjs",
+        (src) => {
+          let out = src.replace(
+            /this\.showItem\(\s*"context-previewlink",\s*lazy\.LinkPreview\.shouldShowContextMenu\(this\)\s*\);/m,
+            `// ${MARKER}\n    let showLinkPreview = false;\n    try { showLinkPreview = lazy.LinkPreview.shouldShowContextMenu(this); } catch { showLinkPreview = false; }\n    this.showItem("context-previewlink", showLinkPreview);`
+          );
+          out = out.replace(
+            /lazy\.GenAI\.buildAskChatMenu\(\s*document\.getElementById\("context-ask-chat"\),\s*(?:this|\{[\s\S]*?\})\s*\);/m,
+            (m) => `try {\n      ${m}\n    } catch {\n      this.showItem("context-ask-chat", false);\n    }`
+          );
+          out = out.replace(
+            /lazy\.LinkPreview\.handleContextMenuClick\([^)]*\);/m,
+            (m) => `try {\n      ${m}\n    } catch {\n      // Homura strips genai LinkPreview at compile time\n    }`
+          );
+          return out;
+        },
+        false,
+        checkOnly
+      )
+    );
+  }
+  if (fs.existsSync(path.join(geckoDir, "browser/components/newtab/AboutNewTabRedirector.sys.mjs"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "browser/components/newtab/AboutNewTabRedirector.sys.mjs",
+        (src) => {
+          let out = src.replace(
+            /(get\s+defaultURL\(\)\s*\{)[\s\S]*?(\n  \}\n\n  newChannel\(\))/m,
+            `$1\n    // ${MARKER}: Route about:home and about:newtab to Nightfall Hearth\n    return "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml";$2`
+          );
+          out = out.replace(
+            /(getChromeURI\(\)\s*\{\s*)return Services\.io\.newURI\("chrome:\/\/browser\/content\/blanktab\.html"\);(\s*\})/m,
+            `$1return Services.io.newURI("chrome://homura/content/pages/newtab/nightfall-hearth.xhtml");$2`
+          );
+          out = out.replace(
+            /let\s+chromeURI\s*=\s*this\.getChromeURI\(uri\);\s*if\s*\([\s\S]*?\)\s*\{\s*chromeURI\s*=\s*Services\.io\.newURI\(this\.defaultURL\);\s*\}/m,
+            `let chromeURI = Services.io.newURI(this.defaultURL);`
+          );
+          out = out.replace(
+            /\r?\n\s*if\s*\((?:AppConstants\.BROWSER_NEWTAB_AS_ADDON\s*&&\s*)?!this\.#addonInitialized\)\s*\{\s*return this\.#getSuspendedChannel\(resultChannel\);\s*\}/m,
+            ""
+          );
+          out = out.replace(
+            /let\s+pageURI;\s*if\s*\(uri\.spec\.startsWith\("about:home"\)\)[\s\S]*?pageURI\s*=\s*this\.getChromeURI\(uri\);\s*\}\s*\}/m,
+            `AboutHomeStartupCacheChild.disqualifyCache();\n    let pageURI = Services.io.newURI(this.defaultURL);`
+          );
+          return out;
+        },
+        false,
+        checkOnly
+      )
+    );
+  }
+  if (fs.existsSync(path.join(geckoDir, "browser/components/sidebar/sidebar-main.mjs"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "browser/components/sidebar/sidebar-main.mjs",
+        (src) => {
+          let out = src.replace(
+            /(\["browser\/sidebar\.ftl"),\s*"preview\/genai\.ftl"(\])/,
+            `$1$2`
+          );
+          out = out.replace(
+            /(\s*(?:entrypointTemplate|getEntrypointValues)\(action\)\s*\{)\s*let providerInfo;\s*if\s*\(action\.view\s*===\s*"viewGenaiChatSidebar"\)\s*\{[\s\S]*?action\.tooltiptext\s*=\s*providerInfo\.name;\s*\}/m,
+            `$1\n    // ${MARKER}\n    if (action.view === "viewGenaiChatSidebar") {\n      return null;\n    }`
+          );
+          out = out.replace(
+            /await\s+lazy\.GenAI\.buildAskChatMenu\([\s\S]*?\}\);/m,
+            (m) => `try {\n          ${m}\n        } catch {\n          // Homura strips GenAI sidebar integration at compile time\n        }`
+          );
+          return out;
+        },
+        false,
+        checkOnly
+      )
+    );
+  }
+  if (fs.existsSync(path.join(geckoDir, "browser/components/tabbrowser/content/tabgroup-menu.js"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "browser/components/tabbrowser/content/tabgroup-menu.js",
+        (src) => {
+          const re = /ChromeUtils\.importESModule\(\s*"chrome:\/\/browser\/content\/genai\/content\/model-optin\.mjs",\s*\{\s*global:\s*"current",?\s*\}\s*\);/m;
+          if (!re.test(src)) return src;
+          return src.replace(
+            re,
+            `// ${MARKER}\n  try {\n    ChromeUtils.importESModule("chrome://browser/content/genai/content/model-optin.mjs", {\n      global: "current",\n    });\n  } catch {\n    // Homura strips genai module at compile time\n  }`
+          );
+        },
+        false,
+        checkOnly
+      )
+    );
+  }
+  if (fs.existsSync(path.join(geckoDir, "browser/themes/BuiltInThemeConfig.sys.mjs"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "browser/themes/BuiltInThemeConfig.sys.mjs",
+        (src) => {
+          let out = src
+            .replace(/\s*\[\s*"firefox-compact-light@mozilla\.org",[\s\S]*?\n  \],?/m, "")
+            .replace(/\s*\[\s*"firefox-alpenglow@mozilla\.org",[\s\S]*?\n  \],?/m, "");
+          if (out !== src && !out.includes(MARKER)) {
+            out = `// ${MARKER}: Hide unused upstream themes from add-ons manager\n${out}`;
+          }
+          return out;
+        },
+        false,
+        checkOnly
+      )
+    );
+  }
+
+  // 12. Isolate Windows per-user extension path (HomuraWare\Extensions) and ensure Windows synchronization lib links cleanly
+  if (fs.existsSync(path.join(geckoDir, "toolkit/xre/nsXREDirProvider.cpp"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "toolkit/xre/nsXREDirProvider.cpp",
+        (src) =>
+          src.replace(
+            /#if defined\(XP_MACOSX\)\s*\|\|\s*defined\(XP_WIN\)\s+static const char\* const sXR = "Mozilla";\s+rv = aFile->AppendNative\(nsDependentCString\(sXR\)\);\s+NS_ENSURE_SUCCESS\(rv, rv\);\s+static const char\* const sExtensions = "Extensions";\s+rv = aFile->AppendNative\(nsDependentCString\(sExtensions\)\);\s+NS_ENSURE_SUCCESS\(rv, rv\);/m,
+            `// ${MARKER}: Isolate Windows user extension scan from %APPDATA%\\Mozilla\\Extensions\n#if defined(XP_MACOSX)\n\n  static const char* const sXR = "Mozilla";\n  rv = aFile->AppendNative(nsDependentCString(sXR));\n  NS_ENSURE_SUCCESS(rv, rv);\n\n  static const char* const sExtensions = "Extensions";\n  rv = aFile->AppendNative(nsDependentCString(sExtensions));\n  NS_ENSURE_SUCCESS(rv, rv);\n\n#elif defined(XP_WIN)\n\n  static const char* const sXR = "HomuraWare";\n  rv = aFile->AppendNative(nsDependentCString(sXR));\n  NS_ENSURE_SUCCESS(rv, rv);\n\n  static const char* const sExtensions = "Extensions";\n  rv = aFile->AppendNative(nsDependentCString(sExtensions));\n  NS_ENSURE_SUCCESS(rv, rv);`
+          ),
+        false,
+        checkOnly
+      )
+    );
+  }
+  if (fs.existsSync(path.join(geckoDir, "toolkit/library/moz.build"))) {
+    results.push(
+      editFile(
+        geckoDir,
+        "toolkit/library/moz.build",
+        (src) => {
+          const re = /(if CONFIG\["OS_ARCH"\] == "WINNT":[\s\S]*?"ole32",)(\r?\n\s*"version",)/m;
+          if (!re.test(src) || src.includes('"synchronization"')) return src;
+          return src.replace(re, `$1\n        # ${MARKER}\n        "synchronization",$2`);
+        },
         false,
         checkOnly
       )

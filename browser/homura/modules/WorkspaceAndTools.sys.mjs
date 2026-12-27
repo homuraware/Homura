@@ -625,6 +625,78 @@ function keepSplitLayersActive(win) {
   }
 }
 
+const SPLIT_RATIOS = [50, 65, 35];
+
+function applySplitRatio(win, rawPct = 50) {
+  const doc = win?.document;
+  const tpp = doc?.getElementById("tabbrowser-tabpanels");
+  if (!tpp) return 50;
+  const clamped = Math.max(25, Math.min(75, Math.round(Number(rawPct) || 50)));
+  tpp.style.setProperty("--homura-split-pct", `${clamped}%`);
+  tpp.dataset.homuraSplitPct = String(clamped);
+  const ratioLabel = doc.querySelector("#homura-split-ratio-btn span");
+  if (ratioLabel) {
+    ratioLabel.textContent = `${clamped}/${100 - clamped}`;
+  }
+  return clamped;
+}
+
+function ensureSplitResizer(win) {
+  const doc = win.document;
+  const tpp = doc.getElementById("tabbrowser-tabpanels");
+  if (!tpp) return null;
+  let handle = doc.getElementById("homura-split-resizer");
+  if (handle) return handle;
+
+  handle = doc.createElementNS(HTML_NS, "div");
+  handle.id = "homura-split-resizer";
+  handle.title = "Drag to resize split panes (Double-click resets 50/50)";
+  handle.hidden = true;
+
+  handle.addEventListener("dblclick", (ev) => {
+    ev.stopPropagation();
+    applySplitRatio(win, 50);
+  });
+
+  handle.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 || !tpp.hasAttribute("homura-splitting")) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    tpp.setAttribute("homura-split-dragging", "true");
+    try {
+      handle.setPointerCapture?.(ev.pointerId);
+    } catch {
+      // ignore synthetic events
+    }
+
+    const onMove = (moveEv) => {
+      const rect = tpp.getBoundingClientRect();
+      if (!rect || rect.width <= 0) return;
+      const pct = ((moveEv.clientX - rect.left) / rect.width) * 100;
+      applySplitRatio(win, pct);
+    };
+
+    const onUp = (upEv) => {
+      tpp.removeAttribute("homura-split-dragging");
+      try {
+        handle.releasePointerCapture?.(upEv.pointerId);
+      } catch {
+        // ignore
+      }
+      win.removeEventListener("pointermove", onMove);
+      win.removeEventListener("pointerup", onUp);
+      win.removeEventListener("pointercancel", onUp);
+    };
+
+    win.addEventListener("pointermove", onMove);
+    win.addEventListener("pointerup", onUp);
+    win.addEventListener("pointercancel", onUp);
+  });
+
+  tpp.appendChild(handle);
+  return handle;
+}
+
 function ensureSplitControlsBar(win) {
   const doc = win.document;
   let bar = doc.getElementById("homura-split-controls");
@@ -656,6 +728,20 @@ function ensureSplitControlsBar(win) {
     });
     return btn;
   };
+
+  const ratioBtn = mkBtn(
+    "homura-split-ratio-btn",
+    "50/50",
+    "Cycle split pane ratio (50/50, 65/35, 35/65)",
+    ["M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4", "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4", "M12 3v18"],
+    () => {
+      const tpp = doc.getElementById("tabbrowser-tabpanels");
+      const cur = Number(tpp?.dataset.homuraSplitPct || 50);
+      const idx = SPLIT_RATIOS.indexOf(cur);
+      const next = SPLIT_RATIOS[(idx + 1) % SPLIT_RATIOS.length];
+      applySplitRatio(win, next);
+    }
+  );
 
   const swapBtn = mkBtn(
     "homura-split-swap-btn",
@@ -707,7 +793,7 @@ function ensureSplitControlsBar(win) {
   );
   closeActiveBtn.classList.add("danger");
 
-  bar.append(swapBtn, unsplitBtn, closeActiveBtn);
+  bar.append(ratioBtn, swapBtn, unsplitBtn, closeActiveBtn);
   doc.documentElement.appendChild(bar);
   return bar;
 }
@@ -717,9 +803,14 @@ export function exitSplitView(win) {
   const gBrowser = win?.gBrowser;
   const tpp = doc?.getElementById("tabbrowser-tabpanels");
   const bar = doc?.getElementById("homura-split-controls");
+  const resizer = doc?.getElementById("homura-split-resizer");
   if (bar) bar.hidden = true;
+  if (resizer) resizer.hidden = true;
   if (!tpp) return;
   tpp.removeAttribute("homura-splitting");
+  tpp.removeAttribute("homura-split-dragging");
+  tpp.style.removeProperty("--homura-split-pct");
+  delete tpp.dataset.homuraSplitPct;
   for (const el of doc.querySelectorAll("[homura-split-pane]")) {
     el.removeAttribute("homura-split-pane");
     el.removeAttribute("homura-split-active");
@@ -807,6 +898,9 @@ export function toggleSplitView(win, explicitPartnerTab = null) {
   bindFocus(panelL, leftTab, panelR);
   bindFocus(panelR, rightTab, panelL);
   ensureSplitControlsBar(win).hidden = false;
+  applySplitRatio(win, 50);
+  const resizer = ensureSplitResizer(win);
+  if (resizer) resizer.hidden = false;
   return true;
 }
 

@@ -4,6 +4,11 @@ import { ENGINE_INTERNALS_GROUPS } from "../../shared/internals-core.mjs";
 import { ERA_PRESETS } from "../../shared/time-travel-core.mjs";
 import { formatBytesCompact } from "../../shared/updater-core.mjs";
 import {
+  decryptBackupBundle,
+  encryptBackupBundle,
+  isEncryptedBackupEnvelope,
+} from "../../shared/backup-crypto-core.mjs";
+import {
   DEFAULT_PINNED_TOOLBAR_BUTTONS,
   parsePinnedToolbarButtons,
   TOOLBAR_BUTTON_DEFS,
@@ -363,15 +368,25 @@ function bindEvents() {
   });
 
   document.getElementById("export-backup-btn")?.addEventListener("click", async () => {
-    const bundle = await HomuraBridge.exportBackupAsync();
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+    const msg = document.getElementById("backup-status-msg");
+    const passphrase = document.getElementById("backup-passphrase")?.value || "";
+    const includeLogins = Boolean(document.getElementById("backup-include-logins")?.checked ?? true);
+    const bundle = await HomuraBridge.exportBackupAsync({ includeLogins });
+    const outObj = await encryptBackupBundle(bundle, passphrase);
+    const isEncrypted = Boolean(outObj.encrypted);
+    const blob = new Blob([JSON.stringify(outObj, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `homura-backup-${new Date().toISOString().slice(0, 10)}.homura-backup.json`;
+    a.download = isEncrypted
+      ? `homura-snapshot-${new Date().toISOString().slice(0, 10)}.homura-backup`
+      : `homura-backup-${new Date().toISOString().slice(0, 10)}.homura-backup.json`;
     a.click();
     URL.revokeObjectURL(a.href);
-    const msg = document.getElementById("backup-status-msg");
-    if (msg) msg.textContent = "Exported portable Homura backup file cleanly.";
+    if (msg) {
+      msg.textContent = isEncrypted
+        ? `Exported AES-256 encrypted .homura-backup (${bundle.bookmarks?.length || 0} bookmarks, ${bundle.logins?.length || 0} logins, ${bundle.workspaces?.custom?.length || 0} workspaces).`
+        : `Exported Homura backup JSON (${bundle.bookmarks?.length || 0} bookmarks, ${bundle.logins?.length || 0} logins). Tip: Add a passphrase to encrypt saved passwords.`;
+    }
   });
 
   const fileInput = document.getElementById("import-backup-file");
@@ -381,14 +396,24 @@ function bindEvents() {
     if (!file) return;
     const msg = document.getElementById("backup-status-msg");
     try {
-      const parsed = JSON.parse(await file.text());
-      await HomuraBridge.importBackupAsync(parsed);
+      const parsedRaw = JSON.parse(await file.text());
+      let passphrase = document.getElementById("backup-passphrase")?.value || "";
+      if (isEncryptedBackupEnvelope(parsedRaw) && !passphrase.trim()) {
+        passphrase = window.prompt("Enter backup passphrase to unlock this encrypted .homura-backup:", "") || "";
+      }
+      const decrypted = await decryptBackupBundle(parsedRaw, passphrase);
+      const res = await HomuraBridge.importBackupAsync(decrypted);
       settings = await HomuraBridge.loadSettingsAsync();
       syncUI();
       await refreshSiteExceptions();
-      if (msg) msg.textContent = "Restored backup bookmarks, theme, and preferences.";
-    } catch {
-      if (msg) msg.textContent = "Invalid backup JSON file.";
+      const c = res?.counts || {};
+      if (msg) {
+        msg.textContent = `Restored backup (${c.bookmarks || 0} bookmarks, ${c.logins || 0} logins, ${c.workspaces || 0} workspaces, theme & preferences).`;
+      }
+    } catch (err) {
+      if (msg) msg.textContent = err?.message || "Invalid backup file or wrong passphrase.";
+    } finally {
+      fileInput.value = "";
     }
   });
 

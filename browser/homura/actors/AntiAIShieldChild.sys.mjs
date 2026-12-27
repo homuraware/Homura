@@ -56,8 +56,17 @@ export class AntiAIShieldChild extends JSWindowActorChild {
     if (config.prefs?.stripTrackingParams && win.history?.replaceState) {
       const cleanedUrl = stripTrackingParams(url);
       if (cleanedUrl && cleanedUrl !== url) {
+        let strippedCount = 1;
+        try {
+          const origCount = [...new URL(url).searchParams.keys()].length;
+          const cleanCount = [...new URL(cleanedUrl).searchParams.keys()].length;
+          strippedCount = Math.max(1, origCount - cleanCount);
+        } catch {
+          strippedCount = 1;
+        }
         try {
           win.history.replaceState(win.history.state, "", cleanedUrl);
+          this.sendAsyncMessage("HomuraAntiAI:ReportParamsStripped", { count: strippedCount });
         } catch {
           // Cross-origin or sandboxed history frames stay untouched
         }

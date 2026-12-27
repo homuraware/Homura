@@ -242,7 +242,8 @@ body {
 
 .card select,
 .card input[type="number"],
-.card input[type="text"] {
+.card input[type="text"],
+.card input[type="password"] {
   min-height: 30px;
   padding: 5px 10px;
   border-radius: 6px;
@@ -262,7 +263,8 @@ body {
 
 .card select:focus,
 .card input[type="number"]:focus,
-.card input[type="text"]:focus {
+.card input[type="text"]:focus,
+.card input[type="password"]:focus {
   border-color: var(--homura-flame-primary, #ea582a);
   box-shadow: 0 0 0 2px rgba(234, 88, 42, 0.2);
 }
@@ -611,4 +613,45 @@ body {
 #settings-importer-card.is-highlighted {
   border-color: var(--homura-flame-primary, #ea582a);
   box-shadow: 0 0 0 2px rgba(234, 88, 42, 0.22);
+}
+
+.backup-crypto-row {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shortcut-pills-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.shortcut-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  color: var(--homura-text-muted, #9b96a6);
+}
+
+.shortcut-pill kbd {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--homura-text-primary, #f3f1f6);
+  font-family: var(--homura-font-mono, monospace);
+  font-size: 11px;
 }

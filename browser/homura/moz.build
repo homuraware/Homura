@@ -36,6 +36,7 @@ EXTRA_JS_MODULES.homura.actors += [
 EXTRA_JS_MODULES.homura.shared += [
     "shared/anti-ai-core.mjs",
     "shared/backdrop-scenes.mjs",
+    "shared/backup-crypto-core.mjs",
     "shared/dark-mode-core.mjs",
     "shared/ember-flight.mjs",
     "shared/importer-core.mjs",

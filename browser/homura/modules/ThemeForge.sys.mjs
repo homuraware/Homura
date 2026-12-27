@@ -5,6 +5,7 @@
 
 import {
   THEME_PRESETS,
+  resolveChromeGlitter,
   resolveSceneStyle,
   resolveScheduledThemeId,
   sanitizeTheme,
@@ -138,6 +139,12 @@ export const ThemeForge = {
     }
     doc.documentElement.setAttribute("homura-theme-preset", clean.id);
     doc.documentElement.setAttribute("homura-scene-style", resolveSceneStyle(clean));
+    const reduceMotion = Services.prefs.getBoolPref("homura.ui.reduceMotion", false);
+    doc.documentElement.setAttribute("homura-reduce-motion", reduceMotion ? "true" : "false");
+    doc.documentElement.setAttribute(
+      "homura-chrome-glitter",
+      reduceMotion ? "none" : resolveChromeGlitter(clean)
+    );
     doc.documentElement.setAttribute("homura-density", clean.geometry.density);
     doc.documentElement.setAttribute("homura-bar-style", clean.geometry.barStyle);
     doc.documentElement.setAttribute("homura-tab-style", clean.geometry.tabStyle);

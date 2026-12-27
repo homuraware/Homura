@@ -7,6 +7,7 @@ import {
   THERMAL_STATES,
   evaluateTabThermalState,
   isTabShielded,
+  planCeilingEvictions,
   planExtinguishSweep,
 } from "resource://homura/shared/thermal-core.mjs";
 
@@ -21,6 +22,9 @@ export class TabThermalEngine {
     this._lastActiveByTab = new WeakMap();
     this._userShieldedTabs = new WeakSet();
     this._intervalId = null;
+    this._onTabActive = null;
+    this._memPressureObs = null;
+    this._lastPressureSweepAt = 0;
   }
 
   start() {
@@ -28,7 +32,7 @@ export class TabThermalEngine {
     const gBrowser = this.win.gBrowser;
     if (!gBrowser) return;
 
-    const markActive = (e) => {
+    this._onTabActive = (e) => {
       const tab = e.target?.closest?.("tab") || gBrowser.selectedTab;
       if (tab) {
         this._lastActiveByTab.set(tab, Date.now());
@@ -36,8 +40,24 @@ export class TabThermalEngine {
       }
     };
 
-    gBrowser.tabContainer.addEventListener("TabSelect", markActive);
-    gBrowser.tabContainer.addEventListener("TabOpen", markActive);
+    gBrowser.tabContainer.addEventListener("TabSelect", this._onTabActive);
+    gBrowser.tabContainer.addEventListener("TabOpen", this._onTabActive);
+
+    this._memPressureObs = (_subject, _topic, data) => {
+      if (this.win.closed) return;
+      const now = Date.now();
+      if (now - this._lastPressureSweepAt < 5000) return;
+      this._lastPressureSweepAt = now;
+      if (data === "low-memory" || data === "low-memory-ongoing" || data === "heap-minimize") {
+        this.extinguishMemory();
+      }
+    };
+    try {
+      Services.obs.addObserver(this._memPressureObs, "memory-pressure");
+    } catch {
+      // Ignore if observer unavailable in minimal contexts
+    }
+
     this._intervalId = this.win.setInterval(() => this.tick(), 15000);
     this.tick();
   }
@@ -46,6 +66,20 @@ export class TabThermalEngine {
     if (this._intervalId !== null) {
       this.win.clearInterval(this._intervalId);
       this._intervalId = null;
+    }
+    const gBrowser = this.win?.gBrowser;
+    if (gBrowser?.tabContainer && this._onTabActive) {
+      gBrowser.tabContainer.removeEventListener("TabSelect", this._onTabActive);
+      gBrowser.tabContainer.removeEventListener("TabOpen", this._onTabActive);
+    }
+    this._onTabActive = null;
+    if (this._memPressureObs) {
+      try {
+        Services.obs.removeObserver(this._memPressureObs, "memory-pressure");
+      } catch {
+        // Ignore already removed
+      }
+      this._memPressureObs = null;
     }
   }
 
@@ -138,12 +172,17 @@ export class TabThermalEngine {
     const smolderMs = Services.prefs.getIntPref("homura.thermal.smolderMinutes", 2) * 60 * 1000;
     const ashMs = Services.prefs.getIntPref("homura.thermal.ashMinutes", 10) * 60 * 1000;
     const streamingShield = Services.prefs.getBoolPref("homura.thermal.streamingShield", true);
+    const ceilingMb = Services.prefs.getIntPref("homura.thermal.ramCeilingMb", 2048);
+    const snapshot = this.ramMonitor?._lastSnapshot || null;
+    const ceilingCandidates = [];
 
-    for (const tab of gBrowser.tabs) {
+    for (const [idx, tab] of [...gBrowser.tabs].entries()) {
       if (!this._lastActiveByTab.has(tab)) {
         this._lastActiveByTab.set(tab, now);
       }
       const model = {
+        id: String(idx),
+        tab,
         active: tab.selected,
         pinned: tab.pinned,
         discarded: tab.hasAttribute("pending"),
@@ -151,6 +190,7 @@ export class TabThermalEngine {
         drmActive: tab.hasAttribute("homura-drm"),
         userShielded: this._userShieldedTabs.has(tab) || this._isHostKeepAwake(tab),
         lastActiveAt: this._lastActiveByTab.get(tab),
+        memoryBytes: Number(snapshot?.perTab?.get(tab)?.bytes ?? tab.getAttribute("homura-bytes")) || 0,
       };
 
       const shielded = isTabShielded(model, { streamingShield });
@@ -166,10 +206,23 @@ export class TabThermalEngine {
 
       if (next === THERMAL_STATES.ASH) {
         this._discardToAsh(tab);
-      } else if (next === THERMAL_STATES.SMOLDER) {
-        this._enterSmolder(tab);
       } else {
-        this._applyState(tab, THERMAL_STATES.EMBER);
+        ceilingCandidates.push(model);
+        if (next === THERMAL_STATES.SMOLDER) {
+          this._enterSmolder(tab);
+        } else {
+          this._applyState(tab, THERMAL_STATES.EMBER);
+        }
+      }
+    }
+
+    if (snapshot?.totalBytes && ceilingCandidates.length > 1) {
+      const victimIds = planCeilingEvictions(ceilingCandidates, snapshot.totalBytes, ceilingMb);
+      for (const vid of victimIds) {
+        const victim = gBrowser.tabs[Number(vid)];
+        if (victim) {
+          this._discardToAsh(victim);
+        }
       }
     }
   }

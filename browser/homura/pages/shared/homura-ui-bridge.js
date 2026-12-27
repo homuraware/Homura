@@ -73,7 +73,7 @@ const DEFAULT_SETTINGS = {
   },
   updates: {
     mode: "security_auto",
-    currentVersion: "0.9.2-beta.4 (Gecko Engine)",
+    currentVersion: "1.0.0-beta.1 (Gecko Engine)",
     lastChecked: "Never (Auto security checks active)",
     defaultSearch: "Startpage",
     downloadAskAlways: true,
@@ -638,9 +638,9 @@ export const HomuraBridge = {
     return { antiAi: [], darkMode: [] };
   },
 
-  async exportBackupAsync() {
+  async exportBackupAsync(opts = {}) {
     if (this.hasGeckoHost()) {
-      return await window.HomuraHost.exportBackup();
+      return await window.HomuraHost.exportBackup(opts);
     }
     return {
       version: 1,

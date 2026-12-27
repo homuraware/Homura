@@ -942,7 +942,7 @@ export class HomuraPagesChild extends JSWindowActorChild {
         clearAllSiteData: () => callParent("HomuraPages:ClearAllSiteData"),
         getSiteExceptions: () => callParent("HomuraPages:GetSiteExceptions"),
         resetSiteExceptions: () => callParent("HomuraPages:ResetSiteExceptions"),
-        exportBackup: () => callParent("HomuraPages:ExportBackup"),
+        exportBackup: (opts) => callParent("HomuraPages:ExportBackup", opts),
         importBackup: (bundle) => callParent("HomuraPages:ImportBackup", bundle),
         setTourSpotlight: (payload) => callParent("HomuraPages:SetTourSpotlight", payload),
         openUrlInBurner: (url) => callParent("HomuraPages:OpenUrlInBurner", { url }),

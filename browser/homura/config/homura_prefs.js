@@ -86,12 +86,17 @@ pref("browser.urlbar.suggest.searches", false);
 pref("browser.urlbar.suggest.topsites", false);
 pref("browser.urlbar.quicksuggest.enabled", false);
 
-// === 5. Thermal Memory Engine & Ultra-Low RAM Tuning ===
-pref("browser.sessionhistory.max_total_viewers", 0); // Disable multi-page bfcache RAM bloat
+// === 5. Thermal Memory Engine & High-Speed Responsiveness Tuning ===
+pref("browser.sessionhistory.max_total_viewers", 1); // Instant Back/Forward for 1 recent page while Ash sleep drops idle RAM
 pref("dom.ipc.processCount", 4); // Bounded process pool to curb per-tab OS overhead
 pref("fission.autostart", false); // Pooled Low-RAM default; toggleable to Strict Fission
+pref("dom.ipc.processPrelaunch.enabled", true);
+pref("browser.newtab.preload", true);
 pref("dom.min_background_timeout_value", 5000); // Throttle non-streaming background JS timers
 pref("browser.tabs.unloadOnLowMemory", true);
+pref("browser.sessionstore.interval", 30000); // Reduce disk write stutter while typing/scrolling
+pref("network.http.http3.enable", true); // Fast QUIC transport
+pref("network.http.max-persistent-connections-per-server", 8);
 pref("network.http.speculative-parallel-limit", 0);
 pref("network.dns.disablePrefetch", true);
 pref("network.prefetch-next", false);
@@ -104,17 +109,25 @@ pref("homura.ramBadge.refreshMs", 2500);
 pref("homura.ramBadge.unitMode", "compact"); // "compact" | "explicit"
 pref("homura.ramBadge.displayMode", "flame"); // "flame" | "flame-hover" | "hybrid" | "number"
 
-// === 6. Video Streaming & Hardware Acceleration ===
+// === 6. Video Streaming & Hardware WebRender Acceleration ===
 pref("media.hardware-video-decoding.enabled", true);
 pref("media.eme.enabled", true); // Toggleable DRM for Netflix/Twitch/Spotify streams
 pref("media.videocontrols.picture-in-picture.enabled", true);
 pref("gfx.webrender.all", true);
+pref("gfx.webrender.precache-shaders", true);
+pref("layers.gpu-process.enabled", true);
+pref("general.smoothScroll.msdPhysics.enabled", true);
 pref("widget.windows.mica", false);
 
-// === 7. Streaming-Safe Privacy Fortress, Malware Shield & Native Popups ===
+// === 7. Streaming-Safe Privacy Fortress, Security Hardening & Native Popups ===
 pref("browser.contentblocking.category", "strict");
 pref("network.cookie.cookieBehavior", 5); // Total Cookie Protection (dFPI)
 pref("dom.security.https_only_mode", true);
+pref("dom.security.https_only_mode_send_http_background_request", false);
+pref("network.http.referer.XOriginTrimmingPolicy", 2); // Origin-only referrer across third-party sites
+pref("security.tls.version.min", 3); // Enforce TLS 1.2+ minimum
+pref("security.OCSP.enabled", 1);
+pref("extensions.postDownloadThirdPartyPrompt", true);
 pref("media.peerconnection.ice.default_address_only", true);
 pref("media.peerconnection.ice.no_host", true);
 pref("privacy.resistFingerprinting", false); // Streaming-safe default; 1-click toggle in Settings
@@ -213,5 +226,8 @@ pref("view_source.tab", false);
 pref("browser.menu.showViewImageInfo", true);
 pref("homura.ui.splitStopReload", true);
 pref("homura.ui.statusBar.enabled", true);
+pref("homura.ui.scalePct", 100);
+pref("homura.ui.highContrastFocus", false);
+pref("homura.ui.reduceMotion", false);
 pref("homura.profiles.showPickerOnStartup", false);
 pref("homura.updater.lastSeenVersion", "");

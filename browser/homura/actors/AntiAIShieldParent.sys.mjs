@@ -52,6 +52,19 @@ export class AntiAIShieldParent extends JSWindowActorParent {
         );
       }
     }
+
+    if (message.name === "HomuraAntiAI:ReportParamsStripped") {
+      const browser = this.browsingContext?.top?.embedderElement;
+      if (browser) {
+        const next = Number(browser.getAttribute("homura-params-stripped") || 0) + (message.data?.count || 0);
+        browser.setAttribute("homura-params-stripped", String(next));
+        browser.ownerGlobal?.dispatchEvent?.(
+          new browser.ownerGlobal.CustomEvent("HomuraAiBlocked", {
+            detail: { browser, paramsStripped: next },
+          })
+        );
+      }
+    }
     return null;
   }
 }
