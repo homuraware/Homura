@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -58,13 +60,29 @@ namespace HomuraInstaller
         private CheckBox _chkDesktop;
         private CheckBox _chkLaunch;
         private Button _browseBtn;
+        private Button _locateBtn;
         private Button _installBtn;
         private TextBlock _installBtnText;
         private TextBlock _statusText;
+        private Border _detectedBanner;
+        private TextBlock _detectedBannerText;
         private Border _progressTrack;
         private Border _progressFill;
         private StackPanel _optionsPanel;
         private Border _modePanel;
+        private DetectedInstall _detectedStandard;
+        private DetectedInstall _detectedPortable;
+
+        private sealed class DetectedInstall
+        {
+            public string RootDir;
+            public string AppDir;
+            public string ExePath;
+            public bool IsStandard;
+            public bool IsFlat;
+            public string Version;
+            public string Source;
+        }
 
         private static Brush Hex(string hex)
         {
@@ -94,7 +112,19 @@ namespace HomuraInstaller
             ResizeMode = ResizeMode.NoResize;
 
             BuildUi();
-            ApplyModeSelection(true);
+            ScanExistingInstalls();
+            if (_detectedStandard != null)
+            {
+                ApplyModeSelection(true);
+            }
+            else if (_detectedPortable != null)
+            {
+                ApplyModeSelection(false);
+            }
+            else
+            {
+                ApplyModeSelection(true);
+            }
 
             if (!string.IsNullOrEmpty(_screenshotOut))
             {
@@ -313,7 +343,7 @@ namespace HomuraInstaller
 
             // RIGHT PANEL: Nightfall Obsidian Controls
             Grid rightPanel = new Grid();
-            rightPanel.Margin = new Thickness(28, 20, 26, 22);
+            rightPanel.Margin = new Thickness(28, 16, 26, 18);
             Grid.SetColumn(rightPanel, 1);
 
             StackPanel mainStack = new StackPanel();
@@ -350,7 +380,7 @@ namespace HomuraInstaller
 
             // Mode Cards
             Grid modesGrid = new Grid();
-            modesGrid.Margin = new Thickness(0, 18, 0, 14);
+            modesGrid.Margin = new Thickness(0, 12, 0, 10);
             modesGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             modesGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
             modesGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -379,6 +409,23 @@ namespace HomuraInstaller
 
             // Install Location Input Row
             _optionsPanel = new StackPanel();
+
+            _detectedBanner = new Border();
+            _detectedBanner.Visibility = Visibility.Collapsed;
+            _detectedBanner.CornerRadius = new CornerRadius(9);
+            _detectedBanner.Padding = new Thickness(10, 6, 10, 6);
+            _detectedBanner.Margin = new Thickness(0, 0, 0, 8);
+            _detectedBanner.Background = Hex("#152A22");
+            _detectedBanner.BorderBrush = Hex("#22C55E");
+            _detectedBanner.BorderThickness = new Thickness(1);
+            _detectedBannerText = new TextBlock();
+            _detectedBannerText.FontSize = 11;
+            _detectedBannerText.FontWeight = FontWeights.SemiBold;
+            _detectedBannerText.Foreground = Hex("#86EFAC");
+            _detectedBannerText.TextTrimming = TextTrimming.CharacterEllipsis;
+            _detectedBanner.Child = _detectedBannerText;
+            _optionsPanel.Children.Add(_detectedBanner);
+
             TextBlock pathLabel = new TextBlock();
             pathLabel.Text = "Install Directory";
             pathLabel.FontSize = 12;
@@ -389,7 +436,9 @@ namespace HomuraInstaller
 
             Grid pathRow = new Grid();
             pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
+            pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
             pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             Border pathWrap = new Border();
@@ -404,14 +453,30 @@ namespace HomuraInstaller
             _pathBox.Foreground = Hex("#F5F0FA");
             _pathBox.CaretBrush = Hex("#FB923C");
             _pathBox.FontSize = 11.5;
+            _pathBox.TextChanged += delegate { UpdateInstallUiForPath(_pathBox.Text); };
             pathWrap.Child = _pathBox;
             Grid.SetColumn(pathWrap, 0);
             pathRow.Children.Add(pathWrap);
 
+            _locateBtn = new Button();
+            _locateBtn.Content = "Auto-Find";
+            _locateBtn.Padding = new Thickness(10, 7, 10, 7);
+            _locateBtn.FontSize = 12;
+            _locateBtn.FontWeight = FontWeights.SemiBold;
+            _locateBtn.Foreground = Hex("#FDBA74");
+            _locateBtn.Background = Hex("#221C33");
+            _locateBtn.BorderBrush = Hex("#3D3457");
+            _locateBtn.BorderThickness = new Thickness(1);
+            _locateBtn.Cursor = Cursors.Hand;
+            _locateBtn.Style = MakeRoundedButtonStyle("#221C33", "#2E2646", 10);
+            _locateBtn.Click += OnLocateClicked;
+            Grid.SetColumn(_locateBtn, 2);
+            pathRow.Children.Add(_locateBtn);
+
             _browseBtn = new Button();
             _browseBtn.Content = "Browse...";
-            _browseBtn.Padding = new Thickness(14, 7, 14, 7);
-            _browseBtn.FontSize = 12.5;
+            _browseBtn.Padding = new Thickness(12, 7, 12, 7);
+            _browseBtn.FontSize = 12;
             _browseBtn.FontWeight = FontWeights.SemiBold;
             _browseBtn.Foreground = Hex("#FAF7FF");
             _browseBtn.Background = Hex("#221C33");
@@ -420,13 +485,13 @@ namespace HomuraInstaller
             _browseBtn.Cursor = Cursors.Hand;
             _browseBtn.Style = MakeRoundedButtonStyle("#221C33", "#2E2646", 10);
             _browseBtn.Click += OnBrowseClicked;
-            Grid.SetColumn(_browseBtn, 2);
+            Grid.SetColumn(_browseBtn, 4);
             pathRow.Children.Add(_browseBtn);
             _optionsPanel.Children.Add(pathRow);
 
             // Checkboxes
             _chkDesktop = MakeCheckBox("Create Desktop shortcut", true);
-            _chkDesktop.Margin = new Thickness(0, 14, 0, 6);
+            _chkDesktop.Margin = new Thickness(0, 10, 0, 5);
             _optionsPanel.Children.Add(_chkDesktop);
 
             _chkLaunch = MakeCheckBox("Launch Homura Browser after installation", true);
@@ -438,7 +503,7 @@ namespace HomuraInstaller
             // Progress Bar + Status
             StackPanel progressArea = new StackPanel();
             progressArea.VerticalAlignment = VerticalAlignment.Bottom;
-            progressArea.Margin = new Thickness(0, 20, 0, 0);
+            progressArea.Margin = new Thickness(0, 12, 0, 0);
 
             _statusText = new TextBlock();
             _statusText.Text = "Ready — zero telemetry, no background update services will be installed.";
@@ -670,6 +735,225 @@ namespace HomuraInstaller
             return cb;
         }
 
+        private DetectedInstall InspectCandidateDir(string rawPath, string sourceLabel, bool? hintStandard)
+        {
+            if (string.IsNullOrEmpty(rawPath)) return null;
+            string cleaned = rawPath.Trim().Trim('"').TrimEnd('\\', '/');
+            if (string.IsNullOrEmpty(cleaned)) return null;
+            try
+            {
+                if (cleaned.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    cleaned = System.IO.Path.GetDirectoryName(cleaned);
+                }
+                string nestedExe = System.IO.Path.Combine(cleaned, "homura", "homura.exe");
+                string flatExe = System.IO.Path.Combine(cleaned, "homura.exe");
+                string exePath = null;
+                string rootDir = cleaned;
+                bool isFlat = false;
+
+                if (File.Exists(nestedExe))
+                {
+                    exePath = nestedExe;
+                    rootDir = cleaned;
+                    isFlat = false;
+                }
+                else if (File.Exists(flatExe))
+                {
+                    exePath = flatExe;
+                    string parent = System.IO.Path.GetDirectoryName(cleaned);
+                    if (string.Equals(System.IO.Path.GetFileName(cleaned), "homura", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(parent))
+                    {
+                        rootDir = parent;
+                        isFlat = false;
+                    }
+                    else
+                    {
+                        rootDir = cleaned;
+                        isFlat = true;
+                    }
+                }
+                if (exePath == null) return null;
+
+                string fullRoot = System.IO.Path.GetFullPath(rootDir).TrimEnd('\\');
+                string localStd = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HomuraWare", "Homura"
+                )).TrimEnd('\\');
+                bool hasUninstall = File.Exists(System.IO.Path.Combine(fullRoot, "uninstall-homura.bat"));
+                bool hasBat = File.Exists(System.IO.Path.Combine(fullRoot, "Launch-Homura-Portable.bat"));
+                bool looksPortable = hasBat || fullRoot.IndexOf("Portable", StringComparison.OrdinalIgnoreCase) >= 0 || Directory.Exists(System.IO.Path.Combine(fullRoot, "data", "profile"));
+                bool isStd = hintStandard.HasValue
+                    ? hintStandard.Value
+                    : (hasUninstall || string.Equals(fullRoot, localStd, StringComparison.OrdinalIgnoreCase) || !looksPortable);
+
+                string ver = "";
+                string iniPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(exePath), "application.ini");
+                if (File.Exists(iniPath))
+                {
+                    foreach (string line in File.ReadAllLines(iniPath))
+                    {
+                        if (line.StartsWith("Version=", StringComparison.OrdinalIgnoreCase))
+                        {
+                            ver = line.Substring(8).Trim();
+                            break;
+                        }
+                    }
+                }
+
+                return new DetectedInstall
+                {
+                    RootDir = fullRoot,
+                    AppDir = System.IO.Path.GetDirectoryName(exePath),
+                    ExePath = exePath,
+                    IsStandard = isStd,
+                    IsFlat = isFlat,
+                    Version = ver,
+                    Source = sourceLabel
+                };
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static string ReadShortcutTarget(string lnkPath)
+        {
+            if (string.IsNullOrEmpty(lnkPath) || !File.Exists(lnkPath)) return null;
+            try
+            {
+                Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+                if (shellType == null) return null;
+                object shell = Activator.CreateInstance(shellType);
+                try
+                {
+                    object lnk = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath });
+                    object target = lnk.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, lnk, null);
+                    return target != null ? target.ToString() : null;
+                }
+                finally
+                {
+                    Marshal.FinalReleaseComObject(shell);
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void ScanExistingInstalls()
+        {
+            _detectedStandard = null;
+            _detectedPortable = null;
+
+            List<KeyValuePair<string, bool?>> probes = new List<KeyValuePair<string, bool?>>();
+
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\HomuraBrowser"))
+                {
+                    if (key != null)
+                    {
+                        object locObj = key.GetValue("InstallLocation");
+                        if (locObj != null) probes.Add(new KeyValuePair<string, bool?>(locObj.ToString(), true));
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                foreach (Process p in Process.GetProcessesByName("homura"))
+                {
+                    try
+                    {
+                        string mod = p.MainModule != null ? p.MainModule.FileName : null;
+                        if (!string.IsNullOrEmpty(mod)) probes.Add(new KeyValuePair<string, bool?>(mod, null));
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+            string[] shortcuts = new string[]
+            {
+                System.IO.Path.Combine(programs, "Homura Browser.lnk"),
+                System.IO.Path.Combine(desktop, "Homura Browser.lnk"),
+                System.IO.Path.Combine(desktop, "Homura Portable.lnk"),
+                System.IO.Path.Combine(desktop, "Homura.lnk")
+            };
+            foreach (string lnk in shortcuts)
+            {
+                string tgt = ReadShortcutTarget(lnk);
+                if (!string.IsNullOrEmpty(tgt))
+                {
+                    bool? stdHint = lnk.IndexOf("Portable", StringComparison.OrdinalIgnoreCase) >= 0 ? (bool?)false : null;
+                    probes.Add(new KeyValuePair<string, bool?>(tgt, stdHint));
+                }
+            }
+
+            string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string userProf = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string progFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            probes.Add(new KeyValuePair<string, bool?>(System.IO.Path.Combine(localApp, "HomuraWare", "Homura"), true));
+            probes.Add(new KeyValuePair<string, bool?>(System.IO.Path.Combine(localApp, "Homura"), null));
+            if (!string.IsNullOrEmpty(progFiles))
+            {
+                probes.Add(new KeyValuePair<string, bool?>(System.IO.Path.Combine(progFiles, "HomuraWare", "Homura"), true));
+            }
+            probes.Add(new KeyValuePair<string, bool?>(System.IO.Path.Combine(desktop, "Homura-Portable"), false));
+            probes.Add(new KeyValuePair<string, bool?>(System.IO.Path.Combine(userProf, "Downloads", "Homura-Portable"), false));
+
+            try
+            {
+                foreach (DriveInfo d in DriveInfo.GetDrives())
+                {
+                    if (d.IsReady && (d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable))
+                    {
+                        probes.Add(new KeyValuePair<string, bool?>(System.IO.Path.Combine(d.RootDirectory.FullName, "Homura-Portable"), false));
+                        probes.Add(new KeyValuePair<string, bool?>(System.IO.Path.Combine(d.RootDirectory.FullName, "Homura"), null));
+                    }
+                }
+            }
+            catch { }
+
+            foreach (KeyValuePair<string, bool?> entry in probes)
+            {
+                DetectedInstall found = InspectCandidateDir(entry.Key, "Auto-Detected", entry.Value);
+                if (found == null) continue;
+                if (found.IsStandard && _detectedStandard == null) _detectedStandard = found;
+                if (!found.IsStandard && _detectedPortable == null) _detectedPortable = found;
+                if (_detectedStandard != null && _detectedPortable != null) break;
+            }
+        }
+
+        private void UpdateInstallUiForPath(string rawPath)
+        {
+            if (_installBtnText == null || _detectedBanner == null) return;
+            DetectedInstall atPath = InspectCandidateDir(rawPath, "Selected", null);
+            if (atPath != null)
+            {
+                string verLabel = !string.IsNullOrEmpty(atPath.Version) ? string.Format(" (Engine {0})", atPath.Version) : "";
+                _detectedBannerText.Text = string.Format("✓ Existing Homura found{0} — profile & themes stay intact", verLabel);
+                _detectedBanner.Visibility = Visibility.Visible;
+                if (!_isComplete && !_previewMode)
+                {
+                    _installBtnText.Text = "Upgrade Homura  →";
+                }
+            }
+            else
+            {
+                _detectedBanner.Visibility = Visibility.Collapsed;
+                if (!_isComplete && !_previewMode)
+                {
+                    _installBtnText.Text = "Install Homura  →";
+                }
+            }
+        }
+
         private void ApplyModeSelection(bool standard)
         {
             _isStandardMode = standard;
@@ -680,10 +964,42 @@ namespace HomuraInstaller
 
             string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            _pathBox.Text = standard
-                ? System.IO.Path.Combine(localApp, "HomuraWare", "Homura")
-                : System.IO.Path.Combine(desktop, "Homura-Portable");
+            if (standard && _detectedStandard != null)
+            {
+                _pathBox.Text = _detectedStandard.RootDir;
+            }
+            else if (!standard && _detectedPortable != null)
+            {
+                _pathBox.Text = _detectedPortable.RootDir;
+            }
+            else
+            {
+                _pathBox.Text = standard
+                    ? System.IO.Path.Combine(localApp, "HomuraWare", "Homura")
+                    : System.IO.Path.Combine(desktop, "Homura-Portable");
+            }
             _chkDesktop.IsChecked = standard;
+            UpdateInstallUiForPath(_pathBox.Text);
+        }
+
+        private void OnLocateClicked(object sender, RoutedEventArgs e)
+        {
+            if (_isInstalling || _isComplete) return;
+            ScanExistingInstalls();
+            DetectedInstall pick = _detectedStandard != null ? _detectedStandard : _detectedPortable;
+            if (_detectedStandard != null && _detectedPortable != null && string.Equals(_pathBox.Text.Trim().TrimEnd('\\'), _detectedStandard.RootDir, StringComparison.OrdinalIgnoreCase))
+            {
+                pick = _detectedPortable;
+            }
+            if (pick != null)
+            {
+                ApplyModeSelection(pick.IsStandard);
+                _statusText.Text = string.Format("Located existing install at {0}", pick.RootDir);
+            }
+            else
+            {
+                _statusText.Text = "No prior Homura folder found automatically — use Browse... if moved elsewhere.";
+            }
         }
 
         private void OnBrowseClicked(object sender, RoutedEventArgs e)
@@ -751,6 +1067,109 @@ namespace HomuraInstaller
             _progressFill.Width = Math.Max(0, Math.Min(1.0, ratio)) * fullW;
         }
 
+        private static void StopProcessesInDirectory(string rootDir)
+        {
+            if (string.IsNullOrEmpty(rootDir)) return;
+            string prefix = System.IO.Path.GetFullPath(rootDir).TrimEnd('\\') + "\\";
+            string[] names = new string[] { "homura", "plugin-container", "nmhproxy", "private_browsing", "desktop-launcher" };
+            for (int round = 0; round < 3; round++)
+            {
+                bool stoppedAny = false;
+                foreach (string name in names)
+                {
+                    Process[] list;
+                    try { list = Process.GetProcessesByName(name); }
+                    catch { continue; }
+                    foreach (Process p in list)
+                    {
+                        try
+                        {
+                            string mod = p.MainModule != null ? p.MainModule.FileName : null;
+                            if (!string.IsNullOrEmpty(mod) && mod.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                            {
+                                stoppedAny = true;
+                                if (round == 0)
+                                {
+                                    try { p.CloseMainWindow(); } catch { }
+                                }
+                                else
+                                {
+                                    try { p.Kill(); } catch { }
+                                }
+                                try { p.WaitForExit(1500); } catch { }
+                            }
+                        }
+                        catch { }
+                    }
+                }
+                if (!stoppedAny) break;
+                Thread.Sleep(350);
+            }
+        }
+
+        private static void ClearReadOnlyAttributes(string path)
+        {
+            if (!Directory.Exists(path)) return;
+            try
+            {
+                foreach (string file in Directory.GetFiles(path, "*", SearchOption.AllDirectories))
+                {
+                    try
+                    {
+                        FileAttributes attrs = File.GetAttributes(file);
+                        if ((attrs & FileAttributes.ReadOnly) != 0)
+                        {
+                            File.SetAttributes(file, attrs & ~FileAttributes.ReadOnly);
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+
+        private static void DeleteDirectorySafe(string path)
+        {
+            if (!Directory.Exists(path)) return;
+            ClearReadOnlyAttributes(path);
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    Directory.Delete(path, true);
+                    return;
+                }
+                catch
+                {
+                    Thread.Sleep(250);
+                }
+            }
+        }
+
+        private static void CleanStuckUpdatesDir(string targetDir)
+        {
+            try
+            {
+                string updatesDir = System.IO.Path.Combine(targetDir, "data", "updates");
+                if (Directory.Exists(updatesDir))
+                {
+                    foreach (string dir in Directory.GetDirectories(updatesDir, "staged-*"))
+                    {
+                        DeleteDirectorySafe(dir);
+                    }
+                    foreach (string zip in Directory.GetFiles(updatesDir, "Homura-*.zip"))
+                    {
+                        try { File.Delete(zip); } catch { }
+                    }
+                }
+                foreach (string rb in Directory.GetDirectories(targetDir, "*.rollback.*"))
+                {
+                    DeleteDirectorySafe(rb);
+                }
+            }
+            catch { }
+        }
+
         private async Task RunRealInstallAsync()
         {
             string targetDir = (_pathBox.Text ?? "").Trim();
@@ -763,6 +1182,7 @@ namespace HomuraInstaller
             _isInstalling = true;
             _installBtn.IsEnabled = false;
             _browseBtn.IsEnabled = false;
+            if (_locateBtn != null) _locateBtn.IsEnabled = false;
             _pathBox.IsEnabled = false;
             _chkDesktop.IsEnabled = false;
             bool createDesktop = _chkDesktop.IsChecked == true;
@@ -771,11 +1191,21 @@ namespace HomuraInstaller
 
             try
             {
-                _statusText.Text = "Checking embedded Homura Browser package...";
-                SetProgress(0.08);
+                _statusText.Text = "Preparing folder & closing running Homura instances...";
+                SetProgress(0.06);
 
                 string exePath = await Task.Run(delegate
                 {
+                    DetectedInstall prior = InspectCandidateDir(targetDir, "Target", null);
+                    bool useFlatLayout = prior != null && prior.IsFlat;
+                    if (prior != null && !useFlatLayout)
+                    {
+                        targetDir = prior.RootDir;
+                    }
+
+                    StopProcessesInDirectory(targetDir);
+                    CleanStuckUpdatesDir(targetDir);
+
                     Assembly asm = Assembly.GetExecutingAssembly();
                     using (Stream payloadStream = asm.GetManifestResourceStream("HomuraPayload.zip"))
                     {
@@ -785,6 +1215,13 @@ namespace HomuraInstaller
                         }
 
                         Directory.CreateDirectory(targetDir);
+                        string nestedAppDir = System.IO.Path.Combine(targetDir, "homura");
+                        if (!useFlatLayout && Directory.Exists(nestedAppDir))
+                        {
+                            // Remove stale binary artifacts cleanly before extracting new Gecko release (data\profile stays untouched)
+                            DeleteDirectorySafe(nestedAppDir);
+                        }
+
                         using (ZipArchive archive = new ZipArchive(payloadStream, ZipArchiveMode.Read))
                         {
                             int total = Math.Max(1, archive.Entries.Count);
@@ -794,8 +1231,18 @@ namespace HomuraInstaller
                             foreach (ZipArchiveEntry entry in archive.Entries)
                             {
                                 count++;
-                                string rel = entry.FullName.Replace('/', System.IO.Path.DirectorySeparatorChar);
-                                string dest = System.IO.Path.GetFullPath(System.IO.Path.Combine(targetDir, rel));
+                                string normalizedRel = entry.FullName.Replace('/', System.IO.Path.DirectorySeparatorChar);
+                                if (useFlatLayout)
+                                {
+                                    if (string.Equals(normalizedRel.TrimEnd(System.IO.Path.DirectorySeparatorChar), "homura", StringComparison.OrdinalIgnoreCase)) continue;
+                                    if (normalizedRel.StartsWith("homura" + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        normalizedRel = normalizedRel.Substring(7);
+                                    }
+                                }
+                                if (string.IsNullOrEmpty(normalizedRel)) continue;
+
+                                string dest = System.IO.Path.GetFullPath(System.IO.Path.Combine(targetDir, normalizedRel));
                                 if (!dest.StartsWith(fullTargetRoot, StringComparison.OrdinalIgnoreCase))
                                 {
                                     throw new IOException("Blocked unsafe path in archive: " + entry.FullName);
@@ -809,6 +1256,15 @@ namespace HomuraInstaller
                                 {
                                     string parent = System.IO.Path.GetDirectoryName(dest);
                                     if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+                                    if (File.Exists(dest))
+                                    {
+                                        try
+                                        {
+                                            FileAttributes fa = File.GetAttributes(dest);
+                                            if ((fa & FileAttributes.ReadOnly) != 0) File.SetAttributes(dest, fa & ~FileAttributes.ReadOnly);
+                                        }
+                                        catch { }
+                                    }
                                     entry.ExtractToFile(dest, true);
                                 }
 
@@ -856,14 +1312,14 @@ namespace HomuraInstaller
                     if (standard)
                     {
                         string startPrograms = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-                        CreateShortcut(System.IO.Path.Combine(startPrograms, "Homura Browser.lnk"), appExe, "", System.IO.Path.GetDirectoryName(appExe), iconArg, "Homura Browser by HomuraWare");
+                        CreateShortcut(System.IO.Path.Combine(startPrograms, "Homura Browser.lnk"), appExe, "", targetDir, iconArg, "Homura Browser by HomuraWare");
                         WriteStandardUninstaller(targetDir, appExe, iconArg);
                     }
                     if (createDesktop)
                     {
                         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                         string lnkName = standard ? "Homura Browser.lnk" : "Homura Portable.lnk";
-                        CreateShortcut(System.IO.Path.Combine(desktop, lnkName), appExe, launchArgs, System.IO.Path.GetDirectoryName(appExe), iconArg, "Launch Homura Browser");
+                        CreateShortcut(System.IO.Path.Combine(desktop, lnkName), appExe, launchArgs, targetDir, iconArg, "Launch Homura Browser");
                     }
 
                     return appExe;
@@ -887,6 +1343,7 @@ namespace HomuraInstaller
                 _statusText.Text = "Install failed: " + ex.Message;
                 _installBtn.IsEnabled = true;
                 _browseBtn.IsEnabled = true;
+                if (_locateBtn != null) _locateBtn.IsEnabled = true;
                 _pathBox.IsEnabled = true;
                 _chkDesktop.IsEnabled = true;
                 MessageBox.Show(this, ex.ToString(), "Homura Setup Error", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -902,10 +1359,11 @@ namespace HomuraInstaller
             if (string.IsNullOrEmpty(_installedExePath) || !File.Exists(_installedExePath)) return;
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = _installedExePath;
-            psi.WorkingDirectory = System.IO.Path.GetDirectoryName(_installedExePath);
+            string rootWorkDir = _pathBox.Text.Trim();
+            psi.WorkingDirectory = Directory.Exists(rootWorkDir) ? rootWorkDir : System.IO.Path.GetDirectoryName(_installedExePath);
             if (!_isStandardMode)
             {
-                string prof = System.IO.Path.Combine(_pathBox.Text.Trim(), "data", "profile");
+                string prof = System.IO.Path.Combine(rootWorkDir, "data", "profile");
                 psi.Arguments = string.Format("--no-remote --profile \"{0}\"", prof);
             }
             Process.Start(psi);
@@ -954,7 +1412,7 @@ namespace HomuraInstaller
                 {
                     key.SetValue("DisplayName", "Homura Browser (Beta)");
                     key.SetValue("Publisher", "HomuraWare");
-                    key.SetValue("DisplayVersion", "1.0.0-beta.1");
+                    key.SetValue("DisplayVersion", "1.0.0-beta.2");
                     key.SetValue("DisplayIcon", iconArg);
                     key.SetValue("InstallLocation", installRoot);
                     key.SetValue("UninstallString", "\"" + uninstBat + "\"");

@@ -1,31 +1,31 @@
 {
     "schema":  1,
-    "version":  "1.0.0-beta.1",
+    "version":  "1.0.0-beta.2",
     "geckoVersion":  "153.9.0",
-    "title":  "Homura v1.0.0-beta.1 [SECURITY]",
+    "title":  "Homura v1.0.0-beta.2 [SECURITY]",
     "channel":  "security",
     "mandatorySecurity":  true,
-    "minSafeVersion":  "1.0.0-beta.1",
-    "securityAdvisory":  "Core engine rebased onto Gecko 153.9.0esr security baseline with TLS 1.2+ floor, OCSP validation, and strict cross-origin referrer trimming.",
-    "releaseNotes":  "- Full C++/Rust rebase onto Gecko 153.9.0esr security baseline\n- New Midnight Cosmos animated starfield \u0026 dark Abyssal Prism jewel crystal themes\n- Universal Top-Bar Glitter \u0026 Moving Stars FX in Theme Forge\n- Thermal Engine v2 memory-pressure sweeper, HTTP/3 QUIC, shader pre-caching \u0026 1-page bfcache\n- Welcome-Tour-style What\u0027s New Showcase \u0026 4-second auto-close Security Patcher\n- Live Shield tracker/cert drawer stats \u0026 PBKDF2/AES-GCM-256 encrypted .homura-backup sync\n- Alt+V Vertical Tabs, Draggable Split View resizer, UI Scale, and High-Contrast Focus rings",
-    "publishedAt":  "2026-12-27T00:53:33.6955408Z",
-    "htmlUrl":  "https://github.com/homuraware/Homura/releases/tag/v1.0.0-beta.1",
+    "minSafeVersion":  "1.0.0-beta.2",
+    "securityAdvisory":  "Gecko 153.9.0esr security baseline + Windows self-updater lock and relaunch fixes.",
+    "releaseNotes":  "Fixes Windows self-updater silent no-relaunch from shortcut CWD locks and NS_ERROR_FILE_DIR_NOT_EMPTY on retries, plus automatic existing-install locator and safe upgrade in Homura-Setup-win64.exe.",
+    "publishedAt":  "2026-12-27T01:12:15.1786874Z",
+    "htmlUrl":  "https://github.com/homuraware/Homura/releases/tag/v1.0.0-beta.2",
     "packages":  {
                      "hotfix":  {
                                     "name":  "Homura-Hotfix-win64.zip",
-                                    "url":  "https://github.com/homuraware/Homura/releases/download/v1.0.0-beta.1/Homura-Hotfix-win64.zip",
-                                    "sha256":  "0484d6d659c0e7d8dfaf6e2a0794be76900d3675e212e68f26760cf04c0d28b8",
-                                    "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v1.0.0-beta.1/Homura-Hotfix-win64.zip.sha256",
-                                    "size":  28268683,
+                                    "url":  "https://github.com/homuraware/Homura/releases/download/v1.0.0-beta.2/Homura-Hotfix-win64.zip",
+                                    "sha256":  "b698ec7338c631785d4ad2b87f2f1d24cfcaef670a2916f07672bd001b8b4073",
+                                    "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v1.0.0-beta.2/Homura-Hotfix-win64.zip.sha256",
+                                    "size":  28272950,
                                     "requiresBaseVersion":  "153.9.0",
                                     "minCompatibleVersion":  ""
                                 },
                      "full":  {
                                   "name":  "Homura-Portable-win64.zip",
-                                  "url":  "https://github.com/homuraware/Homura/releases/download/v1.0.0-beta.1/Homura-Portable-win64.zip",
-                                  "sha256":  "26a981cb1c05bd9a7bf0776d7bbe3a5dded4723ab8715beb57864c8f55bf6b0f",
-                                  "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v1.0.0-beta.1/Homura-Portable-win64.zip.sha256",
-                                  "size":  129573234
+                                  "url":  "https://github.com/homuraware/Homura/releases/download/v1.0.0-beta.2/Homura-Portable-win64.zip",
+                                  "sha256":  "52d3c0a65ebe5b6f58c1e214f2e8d0578833383a4340fe875f2011560a9c334f",
+                                  "sha256Url":  "https://github.com/homuraware/Homura/releases/download/v1.0.0-beta.2/Homura-Portable-win64.zip.sha256",
+                                  "size":  129577501
                               }
                  }
 }

@@ -4,7 +4,7 @@
  * HomuraUpdaterUi, and automated unit tests.
  */
 
-export const HOMURA_VERSION = "1.0.0-beta.1";
+export const HOMURA_VERSION = "1.0.0-beta.2";
 export const HOMURA_GECKO_BASE = "153.9.0";
 export const HOMURA_NEWTAB_URL = "chrome://homura/content/pages/newtab/nightfall-hearth.xhtml";
 export const DEFAULT_GITHUB_REPO = "homuraware/Homura";
@@ -375,6 +375,26 @@ export const SETTINGS_PREF_MAP = Object.freeze({
  * remote release markdown has no detailed bullet list.
  */
 export const RELEASE_CHANGELOG = Object.freeze({
+  "1.0.0-beta.2": {
+    title: "Windows Self-Updater Reliability Fix & Setup Auto-Install Locator",
+    highlights: [
+      {
+        tag: "UPDATER FIX",
+        title: "Fixed Silent No-Relaunch Bug from Shortcut Working Directory Locks",
+        body: "Self-update scripts now release inherited Windows current-directory handles out of the app folder, stop lingering child processes cleanly, use robocopy fallback if a directory handle stays open, and guarantee browser relaunch inside a try/finally guard.",
+      },
+      {
+        tag: "UPDATER FIX",
+        title: "Unique Attempt Staging & Non-Fatal Cleanup Eliminating Directory Errors",
+        body: "Stopped reusing fixed data/updates/staged-* paths across retries (fixing NS_ERROR_FILE_DIR_NOT_EMPTY when stale or read-only folders remain locked) and moved leftover cleanup to best-effort background sweeps.",
+      },
+      {
+        tag: "INSTALLER",
+        title: "Automatic Existing-Install Finder & Profile-Safe In-Place Upgrade in Setup",
+        body: "Homura-Setup-win64.exe now scans Uninstall Registry keys, Desktop/Start Menu shortcuts, running instances, and drives to auto-locate existing Standard or Portable installs (with an Auto-Find button), clears stuck update folders, and preserves bookmarks, passwords, and Theme Forge settings.",
+      },
+    ],
+  },
   "1.0.0-beta.1": {
     title: "Gecko 153.9.0esr Security Rebase, Midnight Cosmos, Abyssal Prism & Thermal Engine v2",
     highlights: [

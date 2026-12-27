@@ -1861,3 +1861,33 @@ test("1.0.0-beta.1 Features: 153.9.0esr base, encrypted .homura-backup roundtrip
   assert.match(bootSrc, /syncAccessibilityPrefs/);
   assert.match(bootSrc, /homura-shield-stat-params/);
 });
+
+test("1.0.0-beta.2 Updater Hardening & Setup Auto-Locator: lock-free staging, CWD release, robocopy fallback, forced relaunch, Auto-Find", () => {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+  const beta2Notes = getBuiltinReleaseChangelog("1.0.0-beta.2");
+  assert.equal(beta2Notes.version, "1.0.0-beta.2");
+  assert.ok(Array.isArray(beta2Notes.highlights) && beta2Notes.highlights.length >= 3);
+
+  const updaterSrc = fs.readFileSync(path.join(repoRoot, "browser/homura/modules/HomuraUpdater.sys.mjs"), "utf8");
+  assert.match(updaterSrc, /Set-Location -LiteralPath \$safeCwd/);
+  assert.match(updaterSrc, /\[System\.Environment\]::CurrentDirectory\s*=\s*\$safeCwd/);
+  assert.match(updaterSrc, /function Stop-DirProcesses/);
+  assert.match(updaterSrc, /function Remove-TreeSafe/);
+  assert.match(updaterSrc, /& robocopy \$stagedApp \$appDir/);
+  assert.match(updaterSrc, /\}\s*finally\s*\{[\s\S]{0,1200}Start-Process -FilePath \$exePath -WorkingDirectory \$workDir/);
+  assert.match(updaterSrc, /_cleanupOldUpdateArtifacts/);
+  assert.match(updaterSrc, /resolveWritableUpdatesDir/);
+  assert.match(updaterSrc, /staged-\$\{safeVerTag\}-\$\{attemptTag\}/);
+  assert.match(updaterSrc, /Homura-\$\{pkg\.kind\}-\$\{safeVerTag\}-\$\{attemptTag\}\.zip/);
+  assert.match(updaterSrc, /Services\.dirsvc\.get\("XREExeF"/);
+  assert.match(updaterSrc, /flatLayout/);
+
+  const setupSrc = fs.readFileSync(path.join(repoRoot, "installer/HomuraSetup.cs"), "utf8");
+  assert.match(setupSrc, /void ScanExistingInstalls\(\)/);
+  assert.match(setupSrc, /DetectedInstall InspectCandidateDir\(/);
+  assert.match(setupSrc, /void CleanStuckUpdatesDir\(/);
+  assert.match(setupSrc, /void StopProcessesInDirectory\(/);
+  assert.match(setupSrc, /"Auto-Find"/);
+  assert.match(setupSrc, /Upgrade Homura/);
+});

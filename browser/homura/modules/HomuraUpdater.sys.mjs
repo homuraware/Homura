@@ -43,17 +43,86 @@ $job = Get-Content -LiteralPath $JobFile -Raw -Encoding UTF8 | ConvertFrom-Json
 $parentPid = [int]$job.parentPid
 $appDir = [string]$job.appDir
 $installRoot = [string]$job.installRoot
+$updatesDir = [string]$job.updatesDir
 $stagedDir = [string]$job.stagedDir
 $mode = [string]$job.mode
 $exePath = [string]$job.exePath
 $profileDir = [string]$job.profileDir
+$flatLayout = [bool]$job.flatLayout
 
-# Wait cleanly for the running browser process to exit and release file handles
+# Release any inherited OS current-directory handle on appDir (e.g. Standard Install shortcut CWD) BEFORE Move-Item
+$safeCwd = if (-not [string]::IsNullOrWhiteSpace($updatesDir) -and (Test-Path -LiteralPath $updatesDir)) { $updatesDir } else { $env:TEMP }
+if ([string]::IsNullOrWhiteSpace($safeCwd) -or -not (Test-Path -LiteralPath $safeCwd)) { $safeCwd = $env:SystemRoot }
+try {
+  Set-Location -LiteralPath $safeCwd
+  [System.Environment]::CurrentDirectory = $safeCwd
+} catch {}
+
+$logPath = if (-not [string]::IsNullOrWhiteSpace($updatesDir)) { Join-Path $updatesDir "last-apply.log" } else { Join-Path $env:TEMP "homura-last-apply.log" }
+function Write-ApplyLog([string]$msg) {
+  try {
+    Add-Content -LiteralPath $logPath -Value ("[" + (Get-Date).ToString("o") + "] " + $msg) -Encoding UTF8 -ErrorAction SilentlyContinue
+  } catch {}
+}
+Write-ApplyLog "Starting apply job version=$($job.version) mode=$mode appDir=$appDir flat=$flatLayout"
+
+function Stop-DirProcesses([string]$targetDir) {
+  if ([string]::IsNullOrWhiteSpace($targetDir)) { return }
+  $normPrefix = $targetDir.TrimEnd('\\', '/') + '\\'
+  for ($pass = 0; $pass -lt 24; $pass++) {
+    $alive = @()
+    try {
+      $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.ProcessId -ne $PID -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($normPrefix, [System.StringComparison]::OrdinalIgnoreCase)
+      }
+      if ($procs) { $alive = @($procs) }
+    } catch {
+      $alive = @()
+    }
+    if ($alive.Count -eq 0) { break }
+    if ($pass -ge 10) {
+      foreach ($p in $alive) {
+        try { Stop-Process -Id ([int]$p.ProcessId) -Force -ErrorAction SilentlyContinue } catch {}
+      }
+    }
+    Start-Sleep -Milliseconds 250
+  }
+}
+
+function Clear-ReadOnlyRecursive([string]$path) {
+  if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path -LiteralPath $path)) { return }
+  try {
+    Get-ChildItem -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object {
+      try {
+        if ($_.Attributes -band [System.IO.FileAttributes]::ReadOnly) {
+          $_.Attributes = $_.Attributes -band (-bnot [System.IO.FileAttributes]::ReadOnly)
+        }
+      } catch {}
+    }
+  } catch {}
+}
+
+function Remove-TreeSafe([string]$path) {
+  if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path -LiteralPath $path)) { return }
+  Clear-ReadOnlyRecursive $path
+  for ($r = 0; $r -lt 4; $r++) {
+    try {
+      Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop
+      return
+    } catch {
+      Start-Sleep -Milliseconds 200
+    }
+  }
+  Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# Wait cleanly for the running browser process and any child processes inside appDir to exit
 for ($i = 0; $i -lt 180; $i++) {
   $proc = Get-Process -Id $parentPid -ErrorAction SilentlyContinue
   if (-not $proc) { break }
   Start-Sleep -Milliseconds 250
 }
+Stop-DirProcesses $appDir
 Start-Sleep -Milliseconds 350
 
 function Preserve-Distribution([string]$oldApp, [string]$newApp) {
@@ -74,43 +143,59 @@ function Preserve-Distribution([string]$oldApp, [string]$newApp) {
   }
 }
 
+try {
 $stagedApp = Join-Path $stagedDir "homura"
 if (-not (Test-Path -LiteralPath $stagedApp)) {
   throw "Staged application directory missing: $stagedApp"
 }
-
 $stamp = Get-Date -Format "yyyyMMddHHmmss"
 if ($mode -eq "full") {
   $backupApp = "$appDir.rollback.$stamp"
   $movedOld = $false
-  for ($try = 0; $try -lt 16; $try++) {
-    try {
-      Move-Item -LiteralPath $appDir -Destination $backupApp -Force
-      $movedOld = $true
-      break
-    } catch {
-      Start-Sleep -Milliseconds 300
+  if (-not $flatLayout) {
+    Clear-ReadOnlyRecursive $appDir
+    for ($try = 0; $try -lt 16; $try++) {
+      try {
+        Move-Item -LiteralPath $appDir -Destination $backupApp -Force
+        $movedOld = $true
+        break
+      } catch {
+        Stop-DirProcesses $appDir
+        Start-Sleep -Milliseconds 300
+      }
     }
   }
-  if (-not $movedOld) {
-    throw "Failed locking/moving existing app directory for update."
-  }
 
-  try {
-    Preserve-Distribution $backupApp $stagedApp
-    Move-Item -LiteralPath $stagedApp -Destination $appDir -Force
+  if ($movedOld) {
+    try {
+      Preserve-Distribution $backupApp $stagedApp
+      Move-Item -LiteralPath $stagedApp -Destination $appDir -Force
+      foreach ($rootDoc in @("LICENSE", "NOTICE.md", "PRIVACY.md", "SECURITY.md", "TERMS.md", "Launch-Homura-Portable.bat")) {
+        $cand = Join-Path $stagedDir $rootDoc
+        if (Test-Path -LiteralPath $cand) {
+          Copy-Item -LiteralPath $cand -Destination (Join-Path $installRoot $rootDoc) -Force
+        }
+      }
+      Remove-TreeSafe $backupApp
+    } catch {
+      if ((Test-Path -LiteralPath $backupApp) -and -not (Test-Path -LiteralPath $appDir)) {
+        Move-Item -LiteralPath $backupApp -Destination $appDir -Force -ErrorAction SilentlyContinue
+      }
+      throw
+    }
+  } else {
+    # Fallback when root folder handle is held or using flat install layout: mirror stagedApp directly into appDir
+    Preserve-Distribution $appDir $stagedApp
+    & robocopy $stagedApp $appDir /E /IS /IT /R:4 /W:1 /NFL /NDL /NJH /NJS | Out-Null
+    if ($LASTEXITCODE -gt 7) {
+      throw "Failed copying staged full update into $appDir (robocopy exit=$LASTEXITCODE)."
+    }
     foreach ($rootDoc in @("LICENSE", "NOTICE.md", "PRIVACY.md", "SECURITY.md", "TERMS.md", "Launch-Homura-Portable.bat")) {
       $cand = Join-Path $stagedDir $rootDoc
       if (Test-Path -LiteralPath $cand) {
-        Copy-Item -LiteralPath $cand -Destination (Join-Path $installRoot $rootDoc) -Force
+        Copy-Item -LiteralPath $cand -Destination (Join-Path $installRoot $rootDoc) -Force -ErrorAction SilentlyContinue
       }
     }
-    Remove-Item -LiteralPath $backupApp -Recurse -Force -ErrorAction SilentlyContinue
-  } catch {
-    if ((Test-Path -LiteralPath $backupApp) -and -not (Test-Path -LiteralPath $appDir)) {
-      Move-Item -LiteralPath $backupApp -Destination $appDir -Force -ErrorAction SilentlyContinue
-    }
-    throw
   }
 } else {
   $backupHotfix = "$appDir.hotfix-rollback.$stamp"
@@ -199,24 +284,52 @@ if ([string]$job.archivePath -and (Test-Path -LiteralPath $job.archivePath)) {
   Remove-Item -LiteralPath $job.archivePath -Force -ErrorAction SilentlyContinue
 }
 if (Test-Path -LiteralPath $stagedDir) {
-  Remove-Item -LiteralPath $stagedDir -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-TreeSafe $stagedDir
 }
-
-if (-not [string]::IsNullOrWhiteSpace($exePath) -and (Test-Path -LiteralPath $exePath)) {
-  $launchArgs = @("--purgecaches")
-  if (-not [string]::IsNullOrWhiteSpace($profileDir)) {
-    $isPortableProfile = $profileDir.TrimEnd('\\').StartsWith($installRoot.TrimEnd('\\'), [System.StringComparison]::OrdinalIgnoreCase)
-    if ($isPortableProfile) {
-      $launchArgs = @("--no-remote", "--purgecaches", "--profile", $profileDir)
-    } else {
-      $launchArgs += @("--profile", $profileDir)
+if (-not [string]::IsNullOrWhiteSpace($updatesDir) -and (Test-Path -LiteralPath $updatesDir)) {
+  Get-ChildItem -LiteralPath $updatesDir -Directory -Filter "staged-*" -ErrorAction SilentlyContinue | ForEach-Object {
+    Remove-TreeSafe $_.FullName
+  }
+  Get-ChildItem -LiteralPath $updatesDir -File -Filter "Homura-*.zip" -ErrorAction SilentlyContinue | ForEach-Object {
+    Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue
+  }
+}
+if (-not [string]::IsNullOrWhiteSpace($installRoot) -and (Test-Path -LiteralPath $installRoot)) {
+  Get-ChildItem -LiteralPath $installRoot -Directory -Filter "*.rollback.*" -ErrorAction SilentlyContinue | ForEach-Object {
+    Remove-TreeSafe $_.FullName
+  }
+}
+try {
+  $regKey = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\HomuraBrowser"
+  if (Test-Path -LiteralPath $regKey) {
+    $regLoc = (Get-ItemProperty -LiteralPath $regKey -Name "InstallLocation" -ErrorAction SilentlyContinue).InstallLocation
+    if ($regLoc -and ($regLoc.TrimEnd('\\') -eq $installRoot.TrimEnd('\\') -or $regLoc.TrimEnd('\\') -eq $appDir.TrimEnd('\\'))) {
+      Set-ItemProperty -LiteralPath $regKey -Name "DisplayVersion" -Value ([string]$job.version) -ErrorAction SilentlyContinue
     }
   }
-  Start-Process -FilePath $exePath -WorkingDirectory $appDir -ArgumentList $launchArgs | Out-Null
-}
+} catch {}
+Write-ApplyLog "Apply completed successfully for version=$($job.version)"
+} catch {
+  Write-ApplyLog ("Apply failed: " + $_.Exception.ToString())
+} finally {
+  if (-not [string]::IsNullOrWhiteSpace($exePath) -and (Test-Path -LiteralPath $exePath)) {
+    $launchArgs = @("--purgecaches")
+    if (-not [string]::IsNullOrWhiteSpace($profileDir)) {
+      $quotedProfile = '"' + $profileDir.Trim('"') + '"'
+      $isPortableProfile = $profileDir.TrimEnd('\\').StartsWith($installRoot.TrimEnd('\\'), [System.StringComparison]::OrdinalIgnoreCase)
+      if ($isPortableProfile) {
+        $launchArgs = @("--no-remote", "--purgecaches", "--profile", $quotedProfile)
+      } else {
+        $launchArgs += @("--profile", $quotedProfile)
+      }
+    }
+    $workDir = if (-not [string]::IsNullOrWhiteSpace($installRoot) -and (Test-Path -LiteralPath $installRoot)) { $installRoot } else { $appDir }
+    Start-Process -FilePath $exePath -WorkingDirectory $workDir -ArgumentList $launchArgs | Out-Null
+  }
 
-Remove-Item -LiteralPath $JobFile -Force -ErrorAction SilentlyContinue
-Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $JobFile -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+}
 `;
 
 function computeSha256Hex(bytes) {
@@ -262,17 +375,50 @@ export const HomuraUpdater = {
   },
 
   getInstallPaths() {
-    const appDir = Services.dirsvc.get("GreD", Ci.nsIFile).path;
-    const installRoot = PathUtils.parent(appDir);
+    let exeFile = null;
+    try {
+      exeFile = Services.dirsvc.get("XREExeF", Ci.nsIFile);
+      exeFile?.normalize?.();
+    } catch {
+      exeFile = null;
+    }
     const exeName = Services.appinfo.OS === "WINNT" ? "homura.exe" : "homura";
+    let greDir = Services.dirsvc.get("GreD", Ci.nsIFile);
+    try {
+      greDir?.normalize?.();
+    } catch {
+      // ignore normalize failure
+    }
+    const appDir = exeFile ? PathUtils.parent(exeFile.path) : greDir.path;
+    const flatLayout = PathUtils.filename(appDir).toLowerCase() !== "homura";
+    const installRoot = flatLayout ? appDir : PathUtils.parent(appDir);
     return {
       appDir,
       installRoot,
-      exePath: PathUtils.join(appDir, exeName),
+      flatLayout,
+      exePath: exeFile?.path || PathUtils.join(appDir, exeName),
       profileDir: PathUtils.profileDir,
       receiptPath: PathUtils.join(appDir, LAST_UPDATE_RECEIPT),
       tmpDir: Services.dirsvc.get("TmpD", Ci.nsIFile).path,
     };
+  },
+
+  async _cleanupOldUpdateArtifacts(dir) {
+    try {
+      const entries = await IOUtils.getChildren(dir);
+      for (const child of entries) {
+        const name = PathUtils.filename(child);
+        if (/^(?:staged-|Homura-(?:full|hotfix)-.*\.zip$|homura-update-job-)/i.test(name)) {
+          try {
+            await IOUtils.remove(child, { recursive: true, ignoreAbsent: true });
+          } catch {
+            // Leftover files may have transient AV/Explorer locks; ignore cleanly because stage dirs use unique suffixes
+          }
+        }
+      }
+    } catch {
+      // Best-effort sweep only
+    }
   },
 
   async resolveWritableUpdatesDir() {
@@ -284,12 +430,13 @@ export const HomuraUpdater = {
     for (const dir of candidates) {
       try {
         await IOUtils.makeDirectory(dir, { ignoreExisting: true, createAncestors: true });
-        const probe = PathUtils.join(dir, ".write-probe");
-        await IOUtils.writeUTF8(probe, "ok");
-        await IOUtils.remove(probe, { ignoreAbsent: true });
+        const probeDir = PathUtils.join(dir, `.probe-${Services.appinfo.processID}-${Date.now()}`);
+        await IOUtils.makeDirectory(probeDir, { createAncestors: true });
+        await IOUtils.writeUTF8(PathUtils.join(probeDir, "t.tmp"), "ok");
+        await IOUtils.remove(probeDir, { recursive: true, ignoreAbsent: true });
         return dir;
       } catch {
-        // Fallback when running from read-only folder
+        // Fallback when folder or subfolder creation/cleanup is blocked
       }
     }
     throw new Error("Could not find a writable temporary updates folder.");
@@ -634,9 +781,11 @@ export const HomuraUpdater = {
       }
 
       const updatesDir = await this.resolveWritableUpdatesDir();
+      await this._cleanupOldUpdateArtifacts(updatesDir);
       const safeVerTag = String(info.latestVersion || "update").replace(/[^a-zA-Z0-9._-]/g, "_");
-      const archivePath = PathUtils.join(updatesDir, `Homura-${pkg.kind}-${safeVerTag}.zip`);
-      const stageDir = PathUtils.join(updatesDir, `staged-${safeVerTag}`);
+      const attemptTag = `${Date.now()}-${Services.appinfo.processID}-${Math.random().toString(36).slice(2, 6)}`;
+      const archivePath = PathUtils.join(updatesDir, `Homura-${pkg.kind}-${safeVerTag}-${attemptTag}.zip`);
+      const stageDir = PathUtils.join(updatesDir, `staged-${safeVerTag}-${attemptTag}`);
 
       await IOUtils.write(archivePath, archiveBytes);
 
@@ -649,10 +798,7 @@ export const HomuraUpdater = {
         message: `Extracting ${pkg.kind === "hotfix" ? "UI Hotfix" : "Full Release"} files safely...`,
       });
 
-      if (await IOUtils.exists(stageDir)) {
-        await IOUtils.remove(stageDir, { recursive: true });
-      }
-      await IOUtils.makeDirectory(stageDir, { createAncestors: true });
+      await IOUtils.makeDirectory(stageDir, { ignoreExisting: true, createAncestors: true });
 
       const zipFile = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
       zipFile.initWithPath(archivePath);
@@ -688,12 +834,14 @@ export const HomuraUpdater = {
       }
 
       const paths = this.getInstallPaths();
-      const ps1Path = PathUtils.join(updatesDir, "homura-apply-update.ps1");
-      const jobPath = PathUtils.join(updatesDir, `homura-update-job-${Services.appinfo.processID}.json`);
+      const ps1Path = PathUtils.join(updatesDir, `homura-apply-update-${attemptTag}.ps1`);
+      const jobPath = PathUtils.join(updatesDir, `homura-update-job-${attemptTag}.json`);
       const jobPayload = {
         parentPid: Services.appinfo.processID,
         appDir: paths.appDir,
         installRoot: paths.installRoot,
+        flatLayout: paths.flatLayout,
+        updatesDir,
         stagedDir: stageDir,
         archivePath,
         mode: pkg.kind,
